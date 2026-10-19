@@ -2,234 +2,1016 @@
 <html lang="en">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Routine | Pediatric Indoor Navigation</title>
+    <meta charset="utf-8">
+    <title>Butterfly Garden</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
     <style>
+        html,
         body {
             margin: 0;
+            height: 100%;
+            background: #06201a;
             overflow: hidden;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: #0b1120
+            font-family: ui-rounded, "SF Pro Rounded", "Segoe UI", system-ui, -apple-system, sans-serif;
+            color: #fff
         }
 
-        #sceneCanvas {
+        canvas#c {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
             display: block
         }
 
-        #hud {
+        #v {
             position: fixed;
-            top: 20px;
-            left: 20px;
-            right: 20px;
-            height: 90px;
-            background: rgba(255, 255, 255, .92);
-            border-radius: 16px;
-            border: 2px solid #e2e8f0;
+            left: 0;
+            top: 0;
+            width: 2px;
+            height: 2px;
+            opacity: 0;
+            pointer-events: none
+        }
+
+        #intro {
+            position: fixed;
+            inset: 0;
+            z-index: 5;
             display: flex;
             align-items: center;
-            padding: 0 30px;
-            gap: 30px;
-            box-shadow: 0 4px 16px rgba(0, 0, 0, .15);
-            z-index: 10;
-            backdrop-filter: blur(8px)
+            justify-content: center;
+            background: radial-gradient(ellipse at 50% 45%, rgba(10, 50, 36, .35), rgba(3, 20, 15, .78));
+            transition: opacity .9s
         }
 
-        .hud-stat .label {
-            font-size: 11px;
-            font-weight: 700;
-            color: #64748b;
-            letter-spacing: .5px
+        #intro.hide {
+            opacity: 0;
+            pointer-events: none
         }
 
-        .hud-stat .value {
-            font-size: 22px;
-            font-weight: 800;
-            color: #0f172a
+        .card {
+            text-align: center;
+            max-width: 500px;
+            margin: 0 20px;
+            padding: 38px 42px;
+            border-radius: 30px;
+            background: rgba(255, 255, 255, .08);
+            border: 1px solid rgba(255, 255, 255, .16);
+            -webkit-backdrop-filter: blur(16px);
+            backdrop-filter: blur(16px);
+            box-shadow: 0 24px 90px rgba(0, 0, 0, .35)
         }
 
-        #statusBadge {
-            margin-left: auto;
-            padding: 10px 20px;
-            border-radius: 8px;
-            font-weight: 700;
+        .card h1 {
+            margin: 0 0 10px;
+            font-size: 34px;
+            font-weight: 600;
+            letter-spacing: .3px
+        }
+
+        .card p {
+            margin: 0 0 22px;
+            line-height: 1.5;
+            color: rgba(255, 255, 255, .82);
+            font-size: 16px
+        }
+
+        .card p.small {
+            margin: 20px 0 0;
             font-size: 13px;
-            color: #fff;
-            background: #3b82f6;
-            text-align: center;
-            min-width: 150px
+            color: rgba(255, 255, 255, .58)
         }
 
-        #controlPanel {
-            position: fixed;
-            bottom: 20px;
-            left: 50%;
-            transform: translateX(-50%);
-            background: rgba(255, 255, 255, 0.95);
-            padding: 15px 25px;
-            border-radius: 14px;
-            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
-            z-index: 10;
+        .btns {
             display: flex;
-            gap: 15px;
-            align-items: center;
+            gap: 12px;
+            justify-content: center;
+            flex-wrap: wrap
         }
 
-        .btn {
-            padding: 10px 20px;
-            border-radius: 8px;
-            font-weight: 700;
-            font-size: 14px;
+        button {
+            font: inherit;
+            font-size: 16px;
+            padding: 13px 24px;
+            border-radius: 999px;
+            border: 0;
             cursor: pointer;
-            border: none;
-            color: #fff;
-            background: #10b981;
+            color: #0a2a1f;
+            background: linear-gradient(135deg, #ffd9ec, #d6c4ff);
+            font-weight: 600;
+            transition: transform .15s
         }
 
-        #navMessage {
+        button:hover {
+            transform: scale(1.04)
+        }
+
+        button.ghost {
+            background: rgba(255, 255, 255, .12);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, .25)
+        }
+
+        #toast {
             position: fixed;
-            top: 130px;
             left: 50%;
+            top: 22px;
+            transform: translateX(-50%) translateY(-20px);
+            z-index: 6;
+            padding: 10px 20px;
+            border-radius: 999px;
+            background: rgba(10, 30, 24, .75);
+            color: #fff;
+            font-size: 15px;
+            opacity: 0;
+            -webkit-backdrop-filter: blur(8px);
+            backdrop-filter: blur(8px);
+            transition: all .4s;
+            pointer-events: none;
+            max-width: 80vw;
+            text-align: center
+        }
+
+        #toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0)
+        }
+
+        #hint {
+            position: fixed;
+            left: 50%;
+            bottom: 16px;
             transform: translateX(-50%);
-            font-size: 18px;
-            font-weight: 800;
-            color: #0f172a;
-            background: rgba(255, 255, 255, .9);
-            padding: 10px 24px;
-            border-radius: 20px;
-            z-index: 10;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-            text-align: center;
+            z-index: 4;
+            font-size: 13px;
+            color: rgba(255, 255, 255, .75);
+            padding: 8px 18px;
+            border-radius: 999px;
+            background: rgba(10, 30, 24, .5);
+            opacity: 0;
+            transition: opacity 1s;
+            pointer-events: none;
+            white-space: nowrap
+        }
+
+        #hint.show {
+            opacity: 1
         }
     </style>
 </head>
 
 <body>
+    <canvas id="c"></canvas>
+    <video id="v" playsinline muted></video>
 
-    <div id="hud">
-        <div class="hud-stat">
-            <div class="label">BEACON STATUS</div>
-            <div class="value" id="signalValue">IDLE</div>
+    <div id="intro">
+        <div class="card">
+            <h1>Butterfly Garden</h1>
+            <p>Walk, wave, or move &mdash; flowers bloom where you go and butterflies come to find you.</p>
+            <div class="btns">
+                <button id="bCam">Start camera</button>
+                <button id="bMouse" class="ghost">Use mouse / touch</button>
+            </div>
+            <p class="small">Use Chrome or Edge and allow camera access. Press F for fullscreen.</p>
         </div>
-        <div class="hud-stat">
-            <div class="label">SIGNAL (RSSI)</div>
-            <div class="value" id="proxValue">--</div>
-        </div>
-        <div id="statusBadge">READY TO SCAN</div>
     </div>
+    <div id="toast"></div>
+    <div id="hint">F fullscreen &nbsp;·&nbsp; M mirror &nbsp;·&nbsp; C switch camera &nbsp;·&nbsp; D motion view
+        &nbsp;·&nbsp; &minus; / + sensitivity &nbsp;·&nbsp; A demo &nbsp;·&nbsp; H hide</div>
 
-    <div id="navMessage">Tap 'Start Beacon Scan' to begin listening for your Estimote beacon!</div>
+    <script>
+        (() => {
+            'use strict';
 
-    <div id="controlPanel">
-        <button class="btn" id="connectBtn">Start Beacon Scan</button>
-    </div>
+            const $ = id => document.getElementById(id);
+            const cv = $('c'), ctx = cv.getContext('2d');
+            const video = $('v');
+            const TAU = Math.PI * 2;
+            const rand = (a, b) => a + Math.random() * (b - a);
+            const clamp = (v, a, b) => v < a ? a : (v > b ? b : v);
+            const hsl = (h, s, l) => `hsl(${h},${s}%,${l}%)`;
 
-    <script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
-</script>
+            let W = 0, H = 0, sc = 1, dpr = 1;
 
-    <script type="module">
-        import * as THREE from "three";
-        import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
+            /* ------------------------------------------------------------------ */
+            /*  Soft glow sprites (cheap light effects)                            */
+            /* ------------------------------------------------------------------ */
+            function makeGlow(h, s, l) {
+                const c = document.createElement('canvas');
+                c.width = c.height = 64;
+                const g = c.getContext('2d');
+                const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+                gr.addColorStop(0, `hsla(${h},${s}%,${l}%,0.9)`);
+                gr.addColorStop(0.35, `hsla(${h},${s}%,${l}%,0.28)`);
+                gr.addColorStop(1, `hsla(${h},${s}%,${l}%,0)`);
+                g.fillStyle = gr;
+                g.fillRect(0, 0, 64, 64);
+                return c;
+            }
+            const glowWarm = makeGlow(45, 100, 72);
+            const glowCache = {};
+            function glowFor(h) {
+                const k = (Math.round(h / 30) * 30) % 360;
+                return glowCache[k] || (glowCache[k] = makeGlow(k, 95, 72));
+            }
 
-        const GITHUB_FBX_URL = "https://raw.githubusercontent.com/ktrav1/Rehab_Try/main/Ch46_nonPBR.fbx";
-        const $ = (id) => document.getElementById(id);
+            /* ------------------------------------------------------------------ */
+            /*  Motion field (camera -> grid of 0..1 values, screen-oriented)      */
+            /* ------------------------------------------------------------------ */
+            const SW = 64, SH = 36;
+            const mf = new Float32Array(SW * SH);   // motion field, screen space
+            const raw = new Float32Array(SW * SH);
+            const prev = new Float32Array(SW * SH);
+            const cur = new Float32Array(SW * SH);
+            const trail = new Float32Array(SW * SH);  // slower-fading copy of motion, drives the glowing aura
+            const camCanvas = document.createElement('canvas');
+            camCanvas.width = SW; camCanvas.height = SH;
+            const cctx = camCanvas.getContext('2d', { willReadFrequently: true });
 
-        // ============ 1. SCENE SETUP ============
-        const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x87ceeb);
-        scene.fog = new THREE.FogExp2(0x87ceeb, 0.035);
+            let camOn = false, stream = null, devices = [], devIdx = 0;
+            let mirror = true, sens = 1, demo = true, debug = false, havePrev = false, lastVT = -1;
 
-        const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 100);
-        camera.position.set(0, 1.8, 4.5);
-        camera.lookAt(0, 1.2, 0);
+            function mfAt(X, Y) {
+                const cx = (X / W * SW) | 0, cy = (Y / H * SH) | 0;
+                if (cx < 0 || cy < 0 || cx >= SW || cy >= SH) return 0;
+                return mf[cy * SW + cx];
+            }
 
-        const renderer = new THREE.WebGLRenderer({ antialias: true });
-        renderer.setSize(innerWidth, innerHeight);
-        renderer.shadowMap.enabled = true;
-        renderer.domElement.id = "sceneCanvas";
-        document.body.appendChild(renderer.domElement);
+            function inject(X, Y, r, str) {
+                const cx = X / W * SW, cy = Y / H * SH;
+                const x0 = Math.max(0, Math.floor(cx - r - 1)), x1 = Math.min(SW - 1, Math.ceil(cx + r + 1));
+                const y0 = Math.max(0, Math.floor(cy - r - 1)), y1 = Math.min(SH - 1, Math.ceil(cy + r + 1));
+                for (let y = y0; y <= y1; y++) {
+                    for (let x = x0; x <= x1; x++) {
+                        const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy) / r;
+                        if (d < 1) {
+                            const v = str * (1 - d * d), i = y * SW + x;
+                            if (v > mf[i]) mf[i] = v;
+                        }
+                    }
+                }
+            }
 
-        scene.add(new THREE.HemisphereLight(0xffffff, 0x4a7c3f, 1.5));
-        const sun = new THREE.DirectionalLight(0xfff4e0, 1.8);
-        sun.position.set(5, 12, 6);
-        scene.add(sun);
+            function processCamera() {
+                if (!camOn || video.readyState < 2) return;
+                if (video.currentTime === lastVT) return;
+                lastVT = video.currentTime;
+                cctx.drawImage(video, 0, 0, SW, SH);
+                const d = cctx.getImageData(0, 0, SW, SH).data;
 
-        const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ color: 0x6ab04c }));
-        ground.rotation.x = -Math.PI / 2;
-        scene.add(ground);
+                // Higher threshold and tighter range so small micro-movements (like touching nose) are ignored
+                const thr = 24 / sens, range = 35 / sens;
+                let over = 0;
+                for (let y = 0; y < SH; y++) {
+                    for (let x = 0; x < SW; x++) {
+                        const i = y * SW + x, p = i * 4;
+                        const g = 0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2];
+                        cur[i] = g;
+                        const diff = havePrev ? Math.abs(g - prev[i]) : 0;
+                        const v = diff > thr ? Math.min(1, (diff - thr) / range) : 0;
+                        if (diff > thr) over++;
+                        raw[y * SW + (mirror ? SW - 1 - x : x)] = v;
+                    }
+                }
+                for (let i = 0; i < prev.length; i++) prev[i] = prev[i] * 0.4 + cur[i] * 0.6;
+                if (!havePrev) { havePrev = true; return; }
+                if (over > SW * SH * 0.55) return;     // camera auto-exposure flash: ignore this frame
+                for (let y = 1; y < SH - 1; y++) {
+                    for (let x = 1; x < SW - 1; x++) {
+                        const i = y * SW + x;
+                        const nb = Math.max(raw[i - 1], raw[i + 1], raw[i - SW], raw[i + SW]) * 0.85;
+                        const v = Math.max(raw[i], nb);
+                        // Require a higher minimum intensity gate so only broad/arm movements trigger effects
+                        if (v > 0.35 && v > mf[i]) mf[i] = v;
+                    }
+                }
+            }
 
-        // ============ 2. LOAD AVATAR ============
-        let avatarModel = null;
-        const fbxLoader = new FBXLoader();
-        fbxLoader.load(GITHUB_FBX_URL, (fbx) => {
-            avatarModel = fbx;
-            avatarModel.scale.setScalar(0.01);
-            scene.add(avatarModel);
-        }, undefined, (err) => console.error("FBX Load Error:", err));
+            /* hotspots: where the people / movement are right now */
+            const RX = 8, RY = 5;
+            const hW = new Float32Array(RX * RY), hX = new Float32Array(RX * RY), hY = new Float32Array(RX * RY);
+            let hot = [], hotMax = null;
+            function computeHot() {
+                hW.fill(0); hX.fill(0); hY.fill(0);
+                for (let y = 0; y < SH; y++) {
+                    const ry = Math.floor(y * RY / SH);
+                    for (let x = 0; x < SW; x++) {
+                        const v = mf[y * SW + x];
+                        if (v > 0.35) {
+                            const k = ry * RX + Math.floor(x * RX / SW);
+                            hW[k] += v; hX[k] += x * v; hY[k] += y * v;
+                        }
+                    }
+                }
+                hot = []; hotMax = null;
+                for (let k = 0; k < RX * RY; k++) {
+                    if (hW[k] > 1.2) {
+                        const h = { x: (hX[k] / hW[k] + 0.5) / SW * W, y: (hY[k] / hW[k] + 0.5) / SH * H, s: Math.min(1, hW[k] / 10) };
+                        hot.push(h);
+                        if (!hotMax || h.s > hotMax.s) hotMax = h;
+                    }
+                }
+            }
 
-        // ============ 3. BLUETOOTH ADVERTISEMENT SCANNER ============
-        const connectBtn = $("connectBtn");
+            /* ------------------------------------------------------------------ */
+            /*  Scene: background, grass, flowers                                  */
+            /* ------------------------------------------------------------------ */
+            const bg = document.createElement('canvas');
+            const vig = document.createElement('canvas');
 
-        connectBtn.addEventListener("click", async () => {
-            try {
-                $("signalValue").textContent = "REQUESTING...";
+            function buildBackground() {
+                bg.width = vig.width = cv.width;
+                bg.height = vig.height = cv.height;
+                const b = bg.getContext('2d');
+                b.setTransform(dpr, 0, 0, dpr, 0, 0);
+                const g = b.createLinearGradient(0, 0, 0, H);
+                g.addColorStop(0, '#0a2b33');
+                g.addColorStop(0.28, '#0e3f3b');
+                g.addColorStop(0.6, '#16643f');
+                g.addColorStop(1, '#2b8d4b');
+                b.fillStyle = g; b.fillRect(0, 0, W, H);
+                b.globalCompositeOperation = 'lighter';
+                const sun = b.createRadialGradient(W * 0.5, -H * 0.1, 0, W * 0.5, -H * 0.1, H * 0.95);
+                sun.addColorStop(0, 'rgba(255,214,140,0.30)'); sun.addColorStop(1, 'rgba(255,214,140,0)');
+                b.fillStyle = sun; b.fillRect(0, 0, W, H);
+                for (let i = 0; i < 46; i++) {           // dreamy bokeh
+                    const x = rand(0, W), y = rand(0, H * 0.55), r = rand(18, 80) * sc;
+                    const gr = b.createRadialGradient(x, y, 0, x, y, r);
+                    const hue = rand(40, 170);
+                    gr.addColorStop(0, `hsla(${hue},70%,70%,${rand(0.05, 0.1)})`);
+                    gr.addColorStop(1, `hsla(${hue},70%,70%,0)`);
+                    b.fillStyle = gr; b.fillRect(x - r, y - r, r * 2, r * 2);
+                }
+                for (let i = 0; i < 70; i++) {           // dappled light on the ground
+                    const x = rand(0, W), y = rand(H * 0.4, H), r = rand(30, 110) * sc;
+                    const gr = b.createRadialGradient(x, y, 0, x, y, r);
+                    gr.addColorStop(0, 'rgba(255,235,160,0.05)'); gr.addColorStop(1, 'rgba(255,235,160,0)');
+                    b.fillStyle = gr; b.fillRect(x - r, y - r, r * 2, r * 2);
+                }
+                const v = vig.getContext('2d');
+                v.setTransform(dpr, 0, 0, dpr, 0, 0);
+                const vg = v.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.38, W / 2, H / 2, Math.hypot(W, H) * 0.55);
+                vg.addColorStop(0, 'rgba(2,12,10,0)'); vg.addColorStop(1, 'rgba(2,12,10,0.5)');
+                v.fillStyle = vg; v.fillRect(0, 0, W, H);
+            }
 
-                // Check if LE Scan is available
-                if (!navigator.bluetooth || !navigator.bluetooth.requestLEScan) {
-                    alert("Web Bluetooth LE Scan is not supported in this browser. Please use Chrome on Android.");
-                    return;
+            const GREENS = ['#0e4430', '#135a39', '#1a7242', '#238a4b', '#35a257', '#58bd68'];
+            const LW = [1.6, 1.8, 2.0, 2.3, 2.2, 2.0];
+            let backBuckets = [], frontBuckets = [], flowers = [], pollen = [];
+
+            const PAL = [
+                [335, 85, 74], [330, 90, 64], [265, 80, 78], [275, 75, 66], [48, 95, 70],
+                [20, 95, 75], [8, 88, 70], [350, 60, 94], [205, 85, 76], [310, 75, 68]
+            ];
+            const PAL_CLUSTER = [PAL[2], PAL[3], PAL[8], PAL[0]];
+
+            function makeFlower(x, y, s) {
+                const rr = Math.random();
+                const type = rr < 0.32 ? 0 : rr < 0.62 ? 1 : rr < 0.82 ? 2 : 3;
+                const pal = type === 3 ? PAL_CLUSTER[(Math.random() * PAL_CLUSTER.length) | 0]
+                    : PAL[(Math.random() * PAL.length) | 0];
+                const h = rand(70, 150) * s * sc;
+                const f = {
+                    x, y, s, type, h,
+                    r: rand(15, 28) * s * sc * (type === 2 ? 0.9 : 1),
+                    ph: rand(0, TAU), rot: rand(0, TAU),
+                    bloom: rand(0.25, 0.5), base: rand(0.25, 0.4),
+                    n: type === 0 ? 10 + ((Math.random() * 5) | 0) : 8,
+                    c1: hsl(pal[0], pal[1], pal[2]),
+                    c2: hsl(pal[0], Math.max(40, pal[1] - 8), Math.min(96, pal[2] + 13)),
+                    c3: type === 0 ? '#ffd24d' : '#ffb52e',
+                    stemCol: '#1f7a40', leafCol: '#2c9a52', leafDir: Math.random() < 0.5 ? -1 : 1,
+                    hue: pal[0], glow: glowFor(pal[0]),
+                    hx: x, hy: y - h, push: 0, pop: 0, dots: []
+                };
+                if (type === 3) {
+                    for (let i = 0; i < 22; i++) {
+                        const a = rand(0, TAU), rad = Math.sqrt(Math.random());
+                        f.dots.push({ x: Math.cos(a) * rad, y: Math.sin(a) * rad * 0.9 - 0.1, a: Math.random() < 0.45 });
+                    }
+                }
+                return f;
+            }
+
+            function addBlade(buckets, x, y, h, bi) {
+                buckets[bi].push({ x, y, h, ph: rand(0, TAU), push: 0 });
+            }
+
+            function buildGarden() {
+                flowers = [];
+                backBuckets = GREENS.map(() => []);
+                frontBuckets = GREENS.map(() => []);
+                const n = clamp(Math.round(W * H / 15000), 55, 160);
+                for (let i = 0; i < n; i++) {
+                    let x = 0, y = 0, s = 1, ok = false;
+                    for (let k = 0; k < 14 && !ok; k++) {
+                        x = rand(0.02, 0.98) * W;
+                        y = H * (0.36 + 0.62 * Math.sqrt(Math.random()));
+                        s = 0.5 + 0.8 * ((y / H - 0.36) / 0.62);
+                        ok = true;
+                        const md = 34 * sc * s;
+                        for (const o of flowers) {
+                            const dx = o.x - x, dy = (o.y - y) * 1.6;
+                            if (dx * dx + dy * dy < md * md) { ok = false; break; }
+                        }
+                    }
+                    if (ok) flowers.push(makeFlower(x, y, s));
+                }
+                flowers.sort((a, b) => a.y - b.y);
+
+                const nb = clamp(Math.round(W * H / 900), 700, 2400);
+                for (let i = 0; i < nb; i++) {
+                    const y = H * (0.3 + 0.72 * Math.pow(Math.random(), 0.85));
+                    const d = clamp((y / H - 0.3) / 0.72, 0, 1);
+                    const h = (14 + rand(0, 1) * (24 + 40 * d)) * sc * (0.7 + 0.7 * d);
+                    const bi = clamp(Math.floor(d * 3 + rand(0, 3)), 0, 5);
+                    addBlade(backBuckets, rand(-10, W + 10), y, h, bi);
+                }
+                for (const f of flowers) {               // little tufts hugging each stem
+                    for (let k = 0; k < 3; k++) {
+                        addBlade(frontBuckets, f.x + rand(-12, 12) * sc * f.s, f.y + rand(0, 4) * sc,
+                            rand(20, 44) * sc * f.s, 3 + ((Math.random() * 3) | 0));
+                    }
+                }
+                for (let i = 0; i < 140; i++) {          // tall foreground blades along the bottom edge
+                    addBlade(frontBuckets, rand(-10, W + 10), H * rand(0.93, 1.03), rand(40, 95) * sc, 2 + ((Math.random() * 4) | 0));
+                }
+                pollen = [];
+                for (let i = 0; i < 70; i++) {
+                    pollen.push({ x: rand(0, W), y: rand(0, H), vx: rand(-6, 6), vy: rand(-14, -3), ph: rand(0, TAU), size: rand(8, 20) });
+                }
+            }
+
+            function resize() {
+                dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+                W = window.innerWidth; H = window.innerHeight;
+                cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+                sc = Math.sqrt(W * H) / 1000;
+                buildBackground();
+                buildGarden();
+                seedButterflies();
+            }
+
+            /* ------------------------------------------------------------------ */
+            /*  Butterflies (Soft, organic, matching flower color palettes)        */
+            /* ------------------------------------------------------------------ */
+            const BPAL = [
+                { h: 335, c1: 'rgba(255,150,185,0.85)', c2: 'rgba(255,220,235,0.95)' },
+                { h: 265, c1: 'rgba(195,160,255,0.85)', c2: 'rgba(235,220,255,0.95)' },
+                { h: 48, c1: 'rgba(255,215,110,0.85)', c2: 'rgba(255,245,200,0.95)' },
+                { h: 205, c1: 'rgba(120,195,255,0.85)', c2: 'rgba(210,240,255,0.95)' },
+                { h: 320, c1: 'rgba(255,130,200,0.85)', c2: 'rgba(255,210,235,0.95)' }
+            ];
+
+            const WING_UP = new Path2D();
+            WING_UP.moveTo(0, -0.05); WING_UP.bezierCurveTo(0.2, -0.85, 1.1, -1.05, 1.15, -0.35);
+            WING_UP.bezierCurveTo(1.1, 0.05, 0.4, 0.1, 0, 0.05); WING_UP.closePath();
+
+            const WING_LO = new Path2D();
+            WING_LO.moveTo(0, 0.02); WING_LO.bezierCurveTo(0.65, -0.02, 0.95, 0.5, 0.6, 0.9);
+            WING_LO.bezierCurveTo(0.3, 1.05, 0.05, 0.65, 0, 0.35); WING_LO.closePath();
+
+            let butterflies = [], bid = 0;
+            const MAXB = 40;
+
+            function spawnButterfly(x, y, perm) {
+                const p = BPAL[(Math.random() * BPAL.length) | 0];
+                const b = {
+                    id: bid++, x, y,
+                    vx: rand(-20, 20) * sc, vy: -rand(15, 50) * sc,
+                    ang: -Math.PI / 2,
+                    size: rand(28, 46) * sc, c1: p.c1, c2: p.c2, hue: p.h,
+                    flap: rand(0, TAU), speed: rand(70, 120) * sc,
+                    alpha: perm ? 0.85 : 0, grow: perm ? 1 : 0,
+                    age: 0, life: perm ? 1e9 : rand(30, 50), perm,
+                    wt: { x: rand(0.1, 0.9) * W, y: rand(0.15, 0.7) * H },
+                    dead: false
+                };
+                butterflies.push(b);
+                return b;
+            }
+
+            function seedButterflies() {
+                butterflies = [];
+                for (let i = 0; i < 8; i++) {
+                    spawnButterfly(rand(0.1, 0.9) * W, rand(0.2, 0.7) * H, true);
+                }
+            }
+
+            function updateButterfly(b, dt, t) {
+                b.age += dt;
+                if (!b.perm && b.age > b.life) {
+                    b.alpha -= dt * 0.4;
+                    if (b.alpha <= 0) { b.dead = true; return; }
+                } else {
+                    b.alpha = Math.min(0.85, b.alpha + dt * 0.8);
+                }
+                b.grow = Math.min(1, b.grow + dt * 1.2);
+
+                const dx = b.wt.x - b.x, dy = b.wt.y - b.y;
+                const dist = Math.hypot(dx, dy);
+                if (dist < 50 * sc || Math.random() < dt * 0.3) {
+                    b.wt = { x: rand(0.08, 0.92) * W, y: rand(0.12, 0.75) * H };
                 }
 
-                // Request permission and start scanning for all advertisements
-                const scan = await navigator.bluetooth.requestLEScan({
-                    acceptAllAdvertisements: true
+                b.vx += (dx / (dist || 1) * b.speed - b.vx) * dt * 1.5;
+                b.vy += (dy / (dist || 1) * b.speed - b.vy) * dt * 1.5;
+
+                const s2 = Math.hypot(b.vx, b.vy) || 1;
+                const px = -b.vy / s2, py = b.vx / s2;
+                const w = Math.sin(t * 2.2 + b.id * 1.7) * 25 * sc;
+
+                b.x += (b.vx + px * w) * dt;
+                b.y += (b.vy + py * w) * dt + Math.sin(b.flap * 0.5) * 8 * sc * dt;
+
+                const a = Math.atan2(b.vy, b.vx);
+                let da = a - b.ang;
+                while (da > Math.PI) da -= TAU;
+                while (da < -Math.PI) da += TAU;
+                b.ang += da * Math.min(1, dt * 3);
+                b.flap += dt * 10;
+            }
+
+            function drawButterfly(b) {
+                const ws = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(b.flap));
+                const sz = b.size * b.grow;
+                ctx.save();
+                ctx.translate(b.x, b.y);
+
+                ctx.globalCompositeOperation = 'lighter';
+                ctx.globalAlpha = b.alpha * 0.25;
+                const gs = sz * 3.2;
+                ctx.drawImage(glowFor(b.hue), -gs / 2, -gs / 2, gs, gs);
+
+                ctx.rotate(b.ang + Math.PI / 2);
+                ctx.scale(sz, sz);
+
+                for (let side = -1; side <= 1; side += 2) {
+                    ctx.save();
+                    ctx.scale(side * ws, 1);
+
+                    ctx.globalAlpha = b.alpha * 0.75;
+                    ctx.fillStyle = b.c1;
+                    ctx.fill(WING_UP); ctx.fill(WING_LO);
+
+                    ctx.globalAlpha = b.alpha * 0.9;
+                    ctx.fillStyle = b.c2;
+                    ctx.beginPath(); ctx.ellipse(0.5, -0.35, 0.22, 0.15, -0.4, 0, TAU); ctx.fill();
+                    ctx.beginPath(); ctx.ellipse(0.35, 0.35, 0.12, 0.12, 0, 0, TAU); ctx.fill();
+
+                    ctx.restore();
+                }
+
+                ctx.globalAlpha = b.alpha * 0.9;
+                ctx.fillStyle = 'rgba(60,40,70,0.85)';
+                ctx.beginPath(); ctx.ellipse(0, 0.05, 0.05, 0.35, 0, 0, TAU); ctx.fill();
+                ctx.beginPath(); ctx.arc(0, -0.32, 0.07, 0, TAU); ctx.fill();
+
+                ctx.restore();
+            }
+
+            /* ------------------------------------------------------------------ */
+            /*  Flowers & interactive sparkles (Sparkle-dependent movement)        */
+            /* ------------------------------------------------------------------ */
+            let sparks = [], petals = [], rings = [], ringT = 0;
+            const SPARK_HUES = [45, 330, 160, 200, 270];
+
+            function addSpark(x, y, hue, scl = 1, spread = 1) {
+                const L = rand(1.0, 2.0);
+                sparks.push({
+                    x, y, vx: rand(-25, 25) * sc * spread, vy: -rand(10, 45) * sc * spread, life: L, max: L,
+                    size: rand(14, 30) * sc * scl, hue, star: Math.random() < 0.4
                 });
+            }
+            function addPetal(f) {
+                const L = rand(1.6, 2.8);
+                petals.push({
+                    x: f.hx, y: f.hy, vx: rand(-50, 50) * sc, vy: -rand(30, 110) * sc, rot: rand(0, TAU), vr: rand(-4, 4),
+                    life: L, max: L, size: rand(7, 13) * sc * (0.7 + 0.5 * f.s), col: f.c1
+                });
+            }
+            function addRing(x, y) {
+                rings.push({ x, y, r: 16 * sc, life: 0.9, max: 0.9, hue: rand(0, 360) });
+            }
 
-                $("signalValue").textContent = "LISTENING";
-                $("statusBadge").textContent = "TRACKING ACTIVE";
-                $("statusBadge.style.background") = "#10b981";
-                $("navMessage").textContent = "Listening for advertisements... Move beacon closer!";
+            const starSprite = (() => {
+                const c = document.createElement('canvas');
+                c.width = c.height = 64;
+                const g = c.getContext('2d');
+                const gr = g.createRadialGradient(32, 32, 0, 32, 32, 16);
+                gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+                g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+                g.fillStyle = '#fff';
+                g.beginPath();
+                g.moveTo(32, 2); g.quadraticCurveTo(34, 30, 62, 32); g.quadraticCurveTo(34, 34, 32, 62);
+                g.quadraticCurveTo(30, 34, 2, 32); g.quadraticCurveTo(30, 30, 32, 2);
+                g.fill();
+                return c;
+            })();
 
-                // Listen for incoming beacon broadcast packets
-                navigator.bluetooth.addEventListener('advertisementreceived', (event) => {
-                    const rssi = event.rssi;
-                    const deviceName = event.device.name || "Estimote Beacon";
-
-                    $("proxValue").textContent = `${rssi} dBm`;
-
-                    // Proximity zones based on signal strength (RSSI)
-                    if (rssi > -65) {
-                        $("navMessage").textContent = `🎯 Close to ${deviceName}! You've reached the target zone.`;
-                    } else if (rssi > -85) {
-                        $("navMessage").textContent = `🚶 Approaching ${deviceName}... Keep going!`;
+            function updateFlowers(dt, t) {
+                const wind = 0.7 + 0.3 * Math.sin(t * 0.27);
+                for (const f of flowers) {
+                    const m = Math.max(mfAt(f.hx, f.hy), mfAt(f.x, f.y - f.h * 0.4));
+                    const tgt = m > 0.12 ? 1 : 0;
+                    f.pop += (tgt - f.pop) * Math.min(1, dt * (tgt ? 12 : 2.5));
+                    if (m > 0.12) {
+                        f.bloom = Math.min(1, f.bloom + dt * 7 * m);
+                        if (m > 0.45 && Math.random() < dt * 4) addSpark(f.hx, f.hy, f.hue, 0.9, 0.9);
+                        if (m > 0.5 && Math.random() < dt * 3 && petals.length < 180) addPetal(f);
                     } else {
-                        $("navMessage").textContent = `📡 Signal from ${deviceName} is faint. Walk closer.`;
+                        f.bloom = Math.max(f.base, f.bloom - dt * 0.1);
                     }
-                });
-
-            } catch (error) {
-                console.error("Bluetooth Scan Error:", error);
-                $("signalValue").textContent = "FAILED";
-                $("navMessage").textContent = "Scan permission denied or unavailable.";
+                    const mR = mfAt(f.hx + 50 * sc, f.hy), mL = mfAt(f.hx - 50 * sc, f.hy);
+                    const target = (mL - mR) * 65 * sc * f.s + (m > 0.1 ? Math.sin(t * 14 + f.ph) * m * 5 * sc : 0);
+                    f.push += (target - f.push) * Math.min(1, dt * 8);
+                    const sway = Math.sin(t * 0.9 + f.ph + f.x * 0.004) * 5 * sc * f.s * wind;
+                    f.hx = f.x + sway + f.push;
+                    f.hy = f.y - f.h + Math.abs(f.push) * 0.25;
+                }
             }
-        });
 
-        // ============ 4. MAIN LOOP ============
-        function loop() {
-            if (avatarModel) {
-                avatarModel.updateMatrixWorld(true);
+            function updateBlades(buckets, dt, t, active) {
+                for (const arr of buckets) {
+                    for (const bl of arr) {
+                        if (!active) { bl.push *= Math.max(0, 1 - dt * 6); continue; }
+                        const yy = bl.y - bl.h * 0.5;
+                        const m = mfAt(bl.x, yy), mL = mfAt(bl.x - 30 * sc, yy), mR = mfAt(bl.x + 30 * sc, yy);
+                        const target = (mL - mR) * bl.h * 0.9 + Math.sin(t * 16 + bl.ph) * m * bl.h * 0.15;
+                        bl.push += (target - bl.push) * Math.min(1, dt * 9);
+                    }
+                }
             }
-            renderer.render(scene, camera);
-            requestAnimationFrame(loop);
-        }
-        loop();
 
-        addEventListener("resize", () => {
-            camera.aspect = innerWidth / innerHeight;
-            camera.updateProjectionMatrix();
-            renderer.setSize(innerWidth, innerHeight);
-        });
+            function drawBlades(buckets, t) {
+                const wind = 0.7 + 0.3 * Math.sin(t * 0.27);
+                ctx.lineCap = 'round';
+                for (let b = 0; b < buckets.length; b++) {
+                    const arr = buckets[b];
+                    if (!arr.length) continue;
+                    ctx.strokeStyle = GREENS[b];
+                    ctx.lineWidth = LW[b] * sc;
+                    ctx.beginPath();
+                    for (const bl of arr) {
+                        const sway = Math.sin(t * 1.1 + bl.x * 0.012 + bl.ph) * bl.h * 0.12 * wind;
+                        const tx = bl.x + sway + bl.push, ty = bl.y - bl.h + Math.abs(bl.push) * 0.2;
+                        ctx.moveTo(bl.x, bl.y);
+                        ctx.quadraticCurveTo(bl.x + (sway + bl.push) * 0.15, bl.y - bl.h * 0.6, tx, ty);
+                    }
+                    ctx.stroke();
+                }
+            }
+
+            function petal(len, ww) {
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.quadraticCurveTo(-ww, -len * 0.55, 0, -len);
+                ctx.quadraticCurveTo(ww, -len * 0.55, 0, 0);
+                ctx.fill();
+            }
+
+            function drawFlower(f) {
+                const r = f.r * (1 + 0.4 * f.pop), open = 0.3 + 0.7 * f.bloom;
+                ctx.strokeStyle = f.stemCol; ctx.lineWidth = Math.max(1.6, 2.4 * f.s * sc); ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(f.x, f.y);
+                ctx.quadraticCurveTo(f.x + (f.hx - f.x) * 0.15, f.y - f.h * 0.55, f.hx, f.hy);
+                ctx.stroke();
+                const lx = f.x + (f.hx - f.x) * 0.25, ly = f.y - f.h * 0.38;
+                ctx.fillStyle = f.leafCol;
+                ctx.beginPath(); ctx.ellipse(lx + f.leafDir * r * 0.55, ly, r * 0.6, r * 0.2, -f.leafDir * 0.55, 0, TAU); ctx.fill();
+
+                const ga = Math.max((f.bloom - 0.55) * 0.7, f.pop * 0.7);
+                if (ga > 0.02) {
+                    ctx.globalCompositeOperation = 'lighter';
+                    ctx.globalAlpha = Math.min(0.75, ga);
+                    const gs = r * (3.8 + 1.6 * f.pop);
+                    ctx.drawImage(f.glow, f.hx - gs / 2, f.hy - gs / 2, gs, gs);
+                    ctx.globalAlpha = 1;
+                    ctx.globalCompositeOperation = 'source-over';
+                }
+
+                ctx.save();
+                ctx.translate(f.hx, f.hy);
+                ctx.rotate((f.hx - f.x) / f.h * 0.5 + Math.sin(f.ph) * 0.08);
+                if (f.type === 0) {                                   // daisy
+                    const L = r * (0.45 + 0.75 * open), w = L * (0.16 + 0.1 * (1 - open)), n = f.n, st = TAU / n;
+                    ctx.rotate(f.rot);
+                    ctx.fillStyle = f.c1;
+                    for (let i = 0; i < n; i++) { ctx.rotate(st); ctx.beginPath(); ctx.ellipse(0, -L * 0.62, w, L * 0.5, 0, 0, TAU); ctx.fill(); }
+                    ctx.fillStyle = f.c2; ctx.rotate(st / 2);
+                    const L2 = L * 0.7;
+                    for (let i = 0; i < n; i++) { ctx.rotate(st); ctx.beginPath(); ctx.ellipse(0, -L2 * 0.6, w * 0.8, L2 * 0.48, 0, 0, TAU); ctx.fill(); }
+                    ctx.fillStyle = f.c3; ctx.beginPath(); ctx.arc(0, 0, r * (0.16 + 0.12 * open), 0, TAU); ctx.fill();
+                    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.arc(-r * 0.05, -r * 0.05, r * 0.07, 0, TAU); ctx.fill();
+                } else if (f.type === 1) {                            // cosmos
+                    const L = r * (0.5 + 0.8 * open), n = 8, st = TAU / n;
+                    ctx.rotate(f.rot);
+                    ctx.fillStyle = f.c1;
+                    for (let i = 0; i < n; i++) { ctx.rotate(st); ctx.beginPath(); ctx.ellipse(0, -L * 0.58, L * 0.33, L * 0.55, 0, 0, TAU); ctx.fill(); }
+                    ctx.fillStyle = f.c2; ctx.rotate(st / 2);
+                    for (let i = 0; i < n; i++) { ctx.rotate(st); ctx.beginPath(); ctx.ellipse(0, -L * 0.45, L * 0.2, L * 0.4, 0, 0, TAU); ctx.fill(); }
+                    ctx.fillStyle = f.c3; ctx.beginPath(); ctx.arc(0, 0, r * (0.14 + 0.1 * open), 0, TAU); ctx.fill();
+                } else if (f.type === 2) {                            // tulip
+                    const L = r * (1.0 + 0.5 * open) * 1.1, w = L * (0.34 + 0.2 * open), sp = 0.08 + 0.5 * open;
+                    ctx.fillStyle = f.c1;
+                    ctx.save(); ctx.rotate(-sp); petal(L, w); ctx.restore();
+                    ctx.save(); ctx.rotate(sp); petal(L, w); ctx.restore();
+                    ctx.fillStyle = f.c2; petal(L * 0.93, w * 0.9);
+                    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+                    ctx.beginPath(); ctx.ellipse(-w * 0.15, -L * 0.5, w * 0.12, L * 0.28, 0.1, 0, TAU); ctx.fill();
+                } else {                                              // blossom cluster
+                    const sp = 0.55 + 0.45 * open, dr = r * 0.3 * (0.55 + 0.45 * open);
+                    ctx.fillStyle = f.c1; ctx.beginPath();
+                    for (const d of f.dots) { if (d.a) continue; const x = d.x * r * sp, y = d.y * r * sp; ctx.moveTo(x + dr, y); ctx.arc(x, y, dr, 0, TAU); }
+                    ctx.fill();
+                    ctx.fillStyle = f.c2; ctx.beginPath();
+                    for (const d of f.dots) { if (!d.a) continue; const x = d.x * r * sp, y = d.y * r * sp; ctx.moveTo(x + dr * 0.9, y); ctx.arc(x, y, dr * 0.9, 0, TAU); }
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+
+            function drawShafts(t) {
+                ctx.globalCompositeOperation = 'lighter';
+                for (let i = 0; i < 4; i++) {
+                    const cx = W * (0.15 + i * 0.25) + Math.sin(t * 0.12 + i * 1.7) * W * 0.05;
+                    const w = W * (0.06 + 0.03 * Math.sin(t * 0.2 + i));
+                    const g = ctx.createLinearGradient(0, 0, 0, H * 0.9);
+                    g.addColorStop(0, 'rgba(255,232,170,0.07)'); g.addColorStop(1, 'rgba(255,232,170,0)');
+                    ctx.fillStyle = g;
+                    ctx.beginPath();
+                    ctx.moveTo(cx - w * 0.4, 0); ctx.lineTo(cx + w * 0.4, 0);
+                    ctx.lineTo(cx + w * 1.6 + H * 0.2, H * 0.9); ctx.lineTo(cx - w * 1.2 + H * 0.2, H * 0.9);
+                    ctx.closePath(); ctx.fill();
+                }
+                ctx.globalCompositeOperation = 'source-over';
+            }
+
+            /* ------------------------------------------------------------------ */
+            /*  Main update / draw                                                 */
+            /* ------------------------------------------------------------------ */
+            const dbg = document.createElement('canvas');
+            dbg.width = SW; dbg.height = SH;
+            const dctx = dbg.getContext('2d');
+            const dimg = dctx.createImageData(SW, SH);
+
+            function update(dt, t) {
+                const dec = Math.pow(0.07, dt);
+                let maxM = 0;
+                for (let i = 0; i < mf.length; i++) { mf[i] *= dec; if (mf[i] > maxM) maxM = mf[i]; }
+                processCamera();
+                if (demo) {
+                    inject(W * (0.5 + 0.38 * Math.sin(t * 0.35)), H * (0.62 + 0.22 * Math.sin(t * 0.53 + 1)), 4, 1);
+                }
+                computeHot();
+                const tdec = Math.pow(0.2, dt);
+                for (let i = 0; i < trail.length; i++) { const v = trail[i] * tdec; trail[i] = mf[i] > v ? mf[i] : v; }
+                const active = maxM > 0.04 || hot.length > 0 || demo;
+
+                updateFlowers(dt, t);
+                updateBlades(backBuckets, dt, t, active);
+                updateBlades(frontBuckets, dt, t, active);
+
+                if (butterflies.length < MAXB && Math.random() < dt * 1.5) {
+                    spawnButterfly(rand(0.1, 0.9) * W, H + 50, false);
+                }
+
+                ringT -= dt;
+                if (hotMax && ringT <= 0 && hotMax.s > 0.25) {
+                    for (const h of hot) if (h.s > 0.25) addRing(h.x, h.y);
+                    ringT = 0.35;
+                }
+                for (const b of butterflies) updateButterfly(b, dt, t);
+                butterflies = butterflies.filter(b => !b.dead);
+
+                // Only generate sparkles when substantial movement (v > 0.45) occurs
+                if (sparks.length < 400) {
+                    for (let i = 0; i < mf.length; i++) {
+                        const v = mf[i];
+                        if (v > 0.45 && Math.random() < v * 0.25) {
+                            addSpark(((i % SW) + Math.random()) / SW * W, (((i / SW) | 0) + Math.random()) / SH * H,
+                                SPARK_HUES[(Math.random() * SPARK_HUES.length) | 0], 0.9, 0.8);
+                        }
+                    }
+                }
+                for (let i = sparks.length - 1; i >= 0; i--) {
+                    const s = sparks[i];
+                    s.life -= dt;
+                    if (s.life <= 0) { sparks[i] = sparks[sparks.length - 1]; sparks.pop(); continue; }
+                    s.x += s.vx * dt; s.y += s.vy * dt;
+                }
+                for (let i = petals.length - 1; i >= 0; i--) {
+                    const p = petals[i];
+                    p.life -= dt;
+                    if (p.life <= 0) { petals[i] = petals[petals.length - 1]; petals.pop(); continue; }
+                    p.vy += 140 * sc * dt;
+                    p.vx += Math.sin(p.life * 5 + p.rot) * 60 * sc * dt;
+                    p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+                }
+                for (let i = rings.length - 1; i >= 0; i--) {
+                    const r = rings[i];
+                    r.life -= dt;
+                    if (r.life <= 0) { rings.splice(i, 1); continue; }
+                    r.r += 300 * sc * dt;
+                }
+                for (const p of pollen) {
+                    p.x += (p.vx + Math.sin(t * 0.5 + p.ph) * 8) * dt * sc;
+                    p.y += p.vy * dt * sc;
+                    if (p.y < -20) { p.y = H + 20; p.x = rand(0, W); }
+                    if (p.x < -20) p.x = W + 20;
+                    if (p.x > W + 20) p.x = -20;
+                }
+            }
+
+            function drawAura(t) {
+                ctx.globalCompositeOperation = 'lighter';
+                const cw = W / SW, chh = H / SH;
+                for (let i = 0; i < trail.length; i++) {
+                    const v = trail[i];
+                    if (v < 0.15) continue; // Skip minor flickers
+                    const cx = i % SW, cy = (i / SW) | 0;
+                    const sz = (55 + 85 * v) * sc;
+                    ctx.globalAlpha = Math.min(0.4, v * 0.45);
+                    ctx.drawImage(glowFor(t * 50 + cx * 4 + cy * 3), (cx + 0.5) * cw - sz / 2, (cy + 0.5) * chh - sz / 2, sz, sz);
+                }
+                ctx.globalAlpha = 1;
+                ctx.globalCompositeOperation = 'source-over';
+            }
+
+            function drawRings() {
+                ctx.globalCompositeOperation = 'lighter';
+                for (const r of rings) {
+                    const a = r.life / r.max;
+                    ctx.strokeStyle = `hsla(${r.hue},90%,80%,${a * 0.65})`;
+                    ctx.lineWidth = Math.max(1.2, 4 * sc * a);
+                    ctx.beginPath();
+                    ctx.ellipse(r.x, r.y, r.r, r.r * 0.6, 0, 0, TAU);
+                    ctx.stroke();
+                }
+                ctx.globalCompositeOperation = 'source-over';
+            }
+
+            function drawPetals() {
+                for (const p of petals) {
+                    ctx.save();
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate(p.rot);
+                    ctx.globalAlpha = Math.min(1, (p.life / p.max) * 1.6) * 0.9;
+                    ctx.fillStyle = p.col;
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, p.size * 0.45, p.size, 0, 0, TAU);
+                    ctx.fill();
+                    ctx.restore();
+                }
+                ctx.globalAlpha = 1;
+            }
+
+            function draw(t) {
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                ctx.globalAlpha = 1;
+                ctx.globalCompositeOperation = 'source-over';
+                ctx.drawImage(bg, 0, 0, W, H);
+                drawShafts(t);
+
+                ctx.globalCompositeOperation = 'lighter';
+                for (const h of hot) {
+                    const r = 140 * sc;
+                    ctx.globalAlpha = 0.1 + 0.22 * h.s;
+                    ctx.drawImage(glowWarm, h.x - r, h.y - r, r * 2, r * 2);
+                }
+                ctx.globalAlpha = 1;
+                ctx.globalCompositeOperation = 'source-over';
+
+                drawBlades(backBuckets, t);
+                for (const f of flowers) drawFlower(f);
+                drawBlades(frontBuckets, t);
+                drawAura(t);
+                drawRings();
+                drawPetals();
+
+                for (const b of butterflies) drawButterfly(b);
+
+                ctx.globalCompositeOperation = 'lighter';
+                for (const s of sparks) {
+                    const a = s.life / s.max, tw = 0.6 + 0.4 * Math.sin(s.life * 18 + s.x), sz = s.size * (0.4 + 0.8 * a);
+                    ctx.globalAlpha = Math.min(1, a * 1.5) * 0.7;
+                    ctx.drawImage(glowFor(s.hue), s.x - sz / 2, s.y - sz / 2, sz, sz);
+                    if (s.star) {
+                        const ss = sz * 0.85 * tw;
+                        ctx.globalAlpha = Math.min(1, a * 1.8) * tw * 0.8;
+                        ctx.drawImage(starSprite, s.x - ss / 2, s.y - ss / 2, ss, ss);
+                    }
+                }
+                for (const p of pollen) {
+                    const tw = 0.5 + 0.5 * Math.sin(t * 1.3 + p.ph * 3);
+                    ctx.globalAlpha = 0.1 + 0.3 * tw;
+                    const sz = p.size * sc;
+                    ctx.drawImage(glowWarm, p.x - sz / 2, p.y - sz / 2, sz, sz);
+                }
+                ctx.globalAlpha = 1;
+                ctx.globalCompositeOperation = 'source-over';
+
+                ctx.drawImage(vig, 0, 0, W, H);
+
+                if (debug) {
+                    for (let i = 0; i < mf.length; i++) {
+                        const v = mf[i], p = i * 4;
+                        dimg.data[p] = 255; dimg.data[p + 1] = 200; dimg.data[p + 2] = 80; dimg.data[p + 3] = v * 255;
+                    }
+                    dctx.putImageData(dimg, 0, 0);
+                    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(14, H - 124, 196, 112);
+                    ctx.drawImage(dbg, 16, H - 122, 192, 108);
+                    ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1; ctx.strokeRect(16, H - 122, 192, 108);
+                }
+            }
+
+            let last = performance.now(), T = 0;
+            function frame(now) {
+                const dt = Math.min(0.05, (now - last) / 1000);
+                last = now; T += dt;
+                update(dt, T);
+                draw(T);
+                requestAnimationFrame(frame);
+            }
+
+            /* ------------------------------------------------------------------ */
+            /*  Camera, input, UI                                                  */
+            /* ------------------------------------------------------------------ */
+            const toastEl = $('toast'), hintEl = $('hint'), introEl = $('intro');
+            let toastTimer = 0, hintTimer = 0, cursorTimer = 0;
+            function toast(msg, ms = 2400) {
+                toastEl.textContent = msg;
+                toastEl.classList.add('show');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => toastEl.classList.remove('show'), ms);
+            }
+            function showHint(sec) {
+                hintEl.classList.add('show');
+                clearTimeout(hintTimer);
+                if (sec) hintTimer = setTimeout(() => hintEl.classList.remove('show'), sec * 1000);
+            }
+            function hideIntro() { introEl.classList.add('hide'); showHint(10); }
+
+            function stopCamera() {
+                if (stream) stream.getTracks().forEach(t => t.stop());
+                stream = null; camOn = false;
+            }
+            async function startCamera(id) {
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    throw new Error('Camera API not available. Open this file in Chrome or Edge.');
+                }
+                stopCamera();
+                const v = { width: { ideal: 640 }, height: { ideal: 480 } };
+                if (id) v.deviceId = { exact: id };
+                stream = await navigator.mediaDevices.getUserMedia({ video: v, audio: false });
+                video.srcObject = stream;
+                await video.play();
+                camOn = true; demo = false; havePrev = false; lastVT = -1;
+                const list = await navigator.mediaDevices.enumerateDevices();
+                devices = list.filter(d => d.kind === 'videoinput');
+                const tr = stream.getVideoTracks()[0];
+                const sid = tr.getSettings().deviceId;
+                devIdx = Math.max(0, devices.findIndex(d => d.deviceId === sid));
+                toast('Camera: ' + (tr.label || 'camera'));
+            }
+            function nextCamera() {
+                if (devices.length < 2) { toast('Only one camera found'); return; }
+                devIdx = (devIdx + 1) % devices.length;
+                startCamera(devices[devIdx].deviceId).catch(e => toast(e.message || 'Could not open that camera', 4000));
+            }
+
+            $('bCam').addEventListener('click', () => { startCamera().then(hideIntro).catch(e => toast((e && e.message) || 'Could not open the camera', 5000)); }); $('bMouse').addEventListener('click', () => { demo = false; hideIntro(); toast('Move your mouse or finger over the garden'); });
+
+            function showCursor() {
+                document.body.style.cursor = 'default';
+                clearTimeout(cursorTimer);
+                cursorTimer = setTimeout(() => { document.body.style.cursor = 'none'; }, 2500);
+            }
+            window.addEventListener('pointermove', e => { inject(e.clientX, e.clientY, 3.5, 1); showCursor(); });
+            window.addEventListener('pointerdown', e => { inject(e.clientX, e.clientY, 6, 1); });
+
+            function toggleFullscreen() {
+                if (document.fullscreenElement) document.exitFullscreen();
+                else document.documentElement.requestFullscreen().catch(() => { });
+            }
+            window.addEventListener('keydown', e => {
+                const k = e.key.toLowerCase();
+                if (k === 'f') toggleFullscreen();
+                else if (k === 'm') { mirror = !mirror; mf.fill(0); trail.fill(0); toast('Mirror ' + (mirror ? 'on' : 'off')); }
+                else if (k === 'd') { debug = !debug; }
+                else if (k === 'c') nextCamera();
+                else if (k === 'a') { demo = !demo; toast('Demo wanderer ' + (demo ? 'on' : 'off')); }
+                else if (k === 'h') { hintEl.classList.toggle('show'); }
+                else if (k === '-' || k === '_') { sens = Math.max(0.4, sens / 1.2); toast('Sensitivity ' + sens.toFixed(2)); }
+                else if (k === '=' || k === '+') { sens = Math.min(4, sens * 1.2); toast('Sensitivity ' + sens.toFixed(2)); }
+            });
+            window.addEventListener('resize', resize);
+
+            resize();
+            requestAnimationFrame(frame);
+        })();
     </script>
 </body>
 
