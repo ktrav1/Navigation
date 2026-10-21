@@ -260,7 +260,6 @@
                 cctx.drawImage(video, 0, 0, SW, SH);
                 const d = cctx.getImageData(0, 0, SW, SH).data;
 
-                // Higher threshold and tighter range so small micro-movements (like touching nose) are ignored
                 const thr = 24 / sens, range = 35 / sens;
                 let over = 0;
                 for (let y = 0; y < SH; y++) {
@@ -276,13 +275,12 @@
                 }
                 for (let i = 0; i < prev.length; i++) prev[i] = prev[i] * 0.4 + cur[i] * 0.6;
                 if (!havePrev) { havePrev = true; return; }
-                if (over > SW * SH * 0.55) return;     // camera auto-exposure flash: ignore this frame
+                if (over > SW * SH * 0.55) return;     // auto-exposure flash: ignore frame
                 for (let y = 1; y < SH - 1; y++) {
                     for (let x = 1; x < SW - 1; x++) {
                         const i = y * SW + x;
                         const nb = Math.max(raw[i - 1], raw[i + 1], raw[i - SW], raw[i + SW]) * 0.85;
                         const v = Math.max(raw[i], nb);
-                        // Require a higher minimum intensity gate so only broad/arm movements trigger effects
                         if (v > 0.35 && v > mf[i]) mf[i] = v;
                     }
                 }
@@ -335,7 +333,7 @@
                 const sun = b.createRadialGradient(W * 0.5, -H * 0.1, 0, W * 0.5, -H * 0.1, H * 0.95);
                 sun.addColorStop(0, 'rgba(255,214,140,0.30)'); sun.addColorStop(1, 'rgba(255,214,140,0)');
                 b.fillStyle = sun; b.fillRect(0, 0, W, H);
-                for (let i = 0; i < 46; i++) {           // dreamy bokeh
+                for (let i = 0; i < 46; i++) {
                     const x = rand(0, W), y = rand(0, H * 0.55), r = rand(18, 80) * sc;
                     const gr = b.createRadialGradient(x, y, 0, x, y, r);
                     const hue = rand(40, 170);
@@ -343,7 +341,7 @@
                     gr.addColorStop(1, `hsla(${hue},70%,70%,0)`);
                     b.fillStyle = gr; b.fillRect(x - r, y - r, r * 2, r * 2);
                 }
-                for (let i = 0; i < 70; i++) {           // dappled light on the ground
+                for (let i = 0; i < 70; i++) {
                     const x = rand(0, W), y = rand(H * 0.4, H), r = rand(30, 110) * sc;
                     const gr = b.createRadialGradient(x, y, 0, x, y, r);
                     gr.addColorStop(0, 'rgba(255,235,160,0.05)'); gr.addColorStop(1, 'rgba(255,235,160,0)');
@@ -428,13 +426,13 @@
                     const bi = clamp(Math.floor(d * 3 + rand(0, 3)), 0, 5);
                     addBlade(backBuckets, rand(-10, W + 10), y, h, bi);
                 }
-                for (const f of flowers) {               // little tufts hugging each stem
+                for (const f of flowers) {
                     for (let k = 0; k < 3; k++) {
                         addBlade(frontBuckets, f.x + rand(-12, 12) * sc * f.s, f.y + rand(0, 4) * sc,
                             rand(20, 44) * sc * f.s, 3 + ((Math.random() * 3) | 0));
                     }
                 }
-                for (let i = 0; i < 140; i++) {          // tall foreground blades along the bottom edge
+                for (let i = 0; i < 140; i++) {
                     addBlade(frontBuckets, rand(-10, W + 10), H * rand(0.93, 1.03), rand(40, 95) * sc, 2 + ((Math.random() * 4) | 0));
                 }
                 pollen = [];
@@ -454,7 +452,7 @@
             }
 
             /* ------------------------------------------------------------------ */
-            /*  Butterflies (Soft, organic, matching flower color palettes)        */
+            /*  Butterflies                                                        */
             /* ------------------------------------------------------------------ */
             const BPAL = [
                 { h: 335, c1: 'rgba(255,150,185,0.85)', c2: 'rgba(255,220,235,0.95)' },
@@ -572,7 +570,7 @@
             }
 
             /* ------------------------------------------------------------------ */
-            /*  Flowers & interactive sparkles (Sparkle-dependent movement)        */
+            /*  Flowers & interactive sparkles                                     */
             /* ------------------------------------------------------------------ */
             let sparks = [], petals = [], rings = [], ringT = 0;
             const SPARK_HUES = [45, 330, 160, 200, 270];
@@ -695,7 +693,7 @@
                 ctx.save();
                 ctx.translate(f.hx, f.hy);
                 ctx.rotate((f.hx - f.x) / f.h * 0.5 + Math.sin(f.ph) * 0.08);
-                if (f.type === 0) {                                   // daisy
+                if (f.type === 0) {
                     const L = r * (0.45 + 0.75 * open), w = L * (0.16 + 0.1 * (1 - open)), n = f.n, st = TAU / n;
                     ctx.rotate(f.rot);
                     ctx.fillStyle = f.c1;
@@ -705,7 +703,7 @@
                     for (let i = 0; i < n; i++) { ctx.rotate(st); ctx.beginPath(); ctx.ellipse(0, -L2 * 0.6, w * 0.8, L2 * 0.48, 0, 0, TAU); ctx.fill(); }
                     ctx.fillStyle = f.c3; ctx.beginPath(); ctx.arc(0, 0, r * (0.16 + 0.12 * open), 0, TAU); ctx.fill();
                     ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.arc(-r * 0.05, -r * 0.05, r * 0.07, 0, TAU); ctx.fill();
-                } else if (f.type === 1) {                            // cosmos
+                } else if (f.type === 1) {
                     const L = r * (0.5 + 0.8 * open), n = 8, st = TAU / n;
                     ctx.rotate(f.rot);
                     ctx.fillStyle = f.c1;
@@ -713,7 +711,7 @@
                     ctx.fillStyle = f.c2; ctx.rotate(st / 2);
                     for (let i = 0; i < n; i++) { ctx.rotate(st); ctx.beginPath(); ctx.ellipse(0, -L * 0.45, L * 0.2, L * 0.4, 0, 0, TAU); ctx.fill(); }
                     ctx.fillStyle = f.c3; ctx.beginPath(); ctx.arc(0, 0, r * (0.14 + 0.1 * open), 0, TAU); ctx.fill();
-                } else if (f.type === 2) {                            // tulip
+                } else if (f.type === 2) {
                     const L = r * (1.0 + 0.5 * open) * 1.1, w = L * (0.34 + 0.2 * open), sp = 0.08 + 0.5 * open;
                     ctx.fillStyle = f.c1;
                     ctx.save(); ctx.rotate(-sp); petal(L, w); ctx.restore();
@@ -721,7 +719,7 @@
                     ctx.fillStyle = f.c2; petal(L * 0.93, w * 0.9);
                     ctx.fillStyle = 'rgba(255,255,255,0.18)';
                     ctx.beginPath(); ctx.ellipse(-w * 0.15, -L * 0.5, w * 0.12, L * 0.28, 0.1, 0, TAU); ctx.fill();
-                } else {                                              // blossom cluster
+                } else {
                     const sp = 0.55 + 0.45 * open, dr = r * 0.3 * (0.55 + 0.45 * open);
                     ctx.fillStyle = f.c1; ctx.beginPath();
                     for (const d of f.dots) { if (d.a) continue; const x = d.x * r * sp, y = d.y * r * sp; ctx.moveTo(x + dr, y); ctx.arc(x, y, dr, 0, TAU); }
@@ -786,7 +784,6 @@
                 for (const b of butterflies) updateButterfly(b, dt, t);
                 butterflies = butterflies.filter(b => !b.dead);
 
-                // Only generate sparkles when substantial movement (v > 0.45) occurs
                 if (sparks.length < 400) {
                     for (let i = 0; i < mf.length; i++) {
                         const v = mf[i];
@@ -830,7 +827,7 @@
                 const cw = W / SW, chh = H / SH;
                 for (let i = 0; i < trail.length; i++) {
                     const v = trail[i];
-                    if (v < 0.15) continue; // Skip minor flickers
+                    if (v < 0.15) continue;
                     const cx = i % SW, cy = (i / SW) | 0;
                     const sz = (55 + 85 * v) * sc;
                     ctx.globalAlpha = Math.min(0.4, v * 0.45);
@@ -974,23 +971,44 @@
                 const tr = stream.getVideoTracks()[0];
                 const sid = tr.getSettings().deviceId;
                 devIdx = Math.max(0, devices.findIndex(d => d.deviceId === sid));
-                toast('Camera: ' + (tr.label || 'camera'));
+                const isDepth = l => /depth|infrared|\bir\b|stereo/i.test(l || '') && !/rgb|colou?r/i.test(l || '');
+                if (!id && isDepth(tr.label)) {
+                    const rgb = devices.find(d => !isDepth(d.label) && d.deviceId !== sid);
+                    if (rgb) { devIdx = devices.indexOf(rgb); return startCamera(rgb.deviceId); }
+                }
+                toast('Camera ' + (devIdx + 1) + '/' + devices.length + ': ' + (tr.label || 'camera') + (devices.length > 1 ? '  (C = next)' : ''), 4000);
             }
-            function nextCamera() {
-                if (devices.length < 2) { toast('Only one camera found'); return; }
+            async function listCameras() {
+                try {
+                    const l = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+                    toast(l.length + ' camera(s) seen: ' + (l.map(d => d.label || '(no name yet)').join(' | ') || 'none'), 9000);
+                } catch (e) { toast('Could not list cameras', 4000); }
+            }
+            async function nextCamera() {
+                try {
+                    const l = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+                    if (l.length) devices = l;
+                } catch (e) { }
+                if (devices.length < 2) { listCameras(); return; }
                 devIdx = (devIdx + 1) % devices.length;
                 startCamera(devices[devIdx].deviceId).catch(e => toast(e.message || 'Could not open that camera', 4000));
             }
 
-            $('bCam').addEventListener('click', () => { startCamera().then(hideIntro).catch(e => toast((e && e.message) || 'Could not open the camera', 5000)); }); $('bMouse').addEventListener('click', () => { demo = false; hideIntro(); toast('Move your mouse or finger over the garden'); });
+            $('bCam').addEventListener('click', () => { startCamera().then(hideIntro).catch(e => toast((e && e.message) || 'Could not open the camera', 5000)); });
+            $('bMouse').addEventListener('click', () => { demo = false; hideIntro(); toast('Move your mouse or finger over the garden'); });
 
             function showCursor() {
                 document.body.style.cursor = 'default';
                 clearTimeout(cursorTimer);
                 cursorTimer = setTimeout(() => { document.body.style.cursor = 'none'; }, 2500);
             }
-            window.addEventListener('pointermove', e => { inject(e.clientX, e.clientY, 3.5, 1); showCursor(); });
-            window.addEventListener('pointerdown', e => { inject(e.clientX, e.clientY, 6, 1); });
+            window.addEventListener('pointermove', e => {
+                showCursor();
+                inject(e.clientX, e.clientY, 3.5, 1);
+            });
+            window.addEventListener('pointerdown', e => {
+                inject(e.clientX, e.clientY, 6, 1);
+            });
 
             function toggleFullscreen() {
                 if (document.fullscreenElement) document.exitFullscreen();
@@ -1002,6 +1020,7 @@
                 else if (k === 'm') { mirror = !mirror; mf.fill(0); trail.fill(0); toast('Mirror ' + (mirror ? 'on' : 'off')); }
                 else if (k === 'd') { debug = !debug; }
                 else if (k === 'c') nextCamera();
+                else if (k === 'i') listCameras();
                 else if (k === 'a') { demo = !demo; toast('Demo wanderer ' + (demo ? 'on' : 'off')); }
                 else if (k === 'h') { hintEl.classList.toggle('show'); }
                 else if (k === '-' || k === '_') { sens = Math.max(0.4, sens / 1.2); toast('Sensitivity ' + sens.toFixed(2)); }
