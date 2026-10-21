@@ -230,7 +230,7 @@
             const cctx = camCanvas.getContext('2d', { willReadFrequently: true });
 
             let camOn = false, stream = null, devices = [], devIdx = 0;
-            let mirror = true, sens = 1, demo = true, debug = false, havePrev = false, lastVT = -1;
+            let mirror = false, sens = 1, demo = true, debug = false, havePrev = false, lastVT = -1;
 
             function mfAt(X, Y) {
                 const cx = (X / W * SW) | 0, cy = (Y / H * SH) | 0;
