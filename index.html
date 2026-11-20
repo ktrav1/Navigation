@@ -58,8 +58,8 @@
   &nbsp;·&nbsp; Shift+arrows move camera view &nbsp;·&nbsp; 0 reset &nbsp;·&nbsp; 1 / 2 gap &nbsp;·&nbsp; G grid &nbsp;·&nbsp; R pickups<br>
   <b>Focus:</b> P mode (all / zone / one person) &nbsp;·&nbsp; Z draw zone &nbsp;·&nbsp; X clear zone &nbsp;·&nbsp; L re-lock
   &nbsp;·&nbsp; [ / ] min size<br>
-  <b>Floor Studio:</b> Tab panel &nbsp;·&nbsp; T / Shift+T layout &nbsp;·&nbsp; W draw &nbsp;·&nbsp; S straighten &nbsp;·&nbsp; U undo
-  &nbsp;·&nbsp; K place pickups &nbsp;·&nbsp; B surface &nbsp;·&nbsp; E colour &nbsp;·&nbsp; N labels &nbsp;·&nbsp; 3/4 width &nbsp;·&nbsp; 5/6 glow &nbsp;·&nbsp; 7/8 size</div>
+  <b>Floor Studio:</b> Tab panel (shape sliders live here) &nbsp;·&nbsp; T / Shift+T layout &nbsp;·&nbsp; W draw &nbsp;·&nbsp; S straighten &nbsp;·&nbsp; U undo
+  &nbsp;·&nbsp; K place pickups &nbsp;·&nbsp; B surface &nbsp;·&nbsp; E colour &nbsp;·&nbsp; 3/4 width &nbsp;·&nbsp; 5/6 glow &nbsp;·&nbsp; 7/8 size</div>
 
 <!-- ===================== FLOOR STUDIO PANEL ===================== -->
 <aside id="panel">
@@ -69,12 +69,24 @@
     <h4>Layout <kbd>T</kbd></h4>
     <div class="row"><button id="pPrev">◀</button><select id="pCourt"></select><button id="pNext">▶</button></div>
     <div class="small" id="pDims"></div>
-    <div id="pMulti" class="row wrap">
-      <label class="chk"><input type="checkbox" id="lyBasketball"> Basketball</label>
-      <label class="chk"><input type="checkbox" id="lyVolleyball"> Volleyball</label>
-      <label class="chk"><input type="checkbox" id="lyBadminton"> Badminton</label>
-      <label class="chk"><input type="checkbox" id="lyTrackOuter"> Perimeter track</label>
+  </section>
+
+  <section>
+    <h4>Shape (this layout only)</h4>
+    <div class="small">Stretch or squeeze the layout to match the lines on the floor. Nothing zooms, and the rest of the projection stays put.</div>
+    <label><span id="lShW">Width</span><b id="vShW"></b></label>
+    <input type="range" id="sShW" min="40" max="140" step="1">
+    <label><span id="lShH">Height</span><b id="vShH"></b></label>
+    <input type="range" id="sShH" min="40" max="130" step="1">
+    <div id="rowShT">
+      <label><span id="lShT">Track width</span><b id="vShT"></b></label>
+      <input type="range" id="sShT" min="30" max="220" step="1">
     </div>
+    <label>Shift left / right<b id="vShX"></b></label>
+    <input type="range" id="sShX" min="-25" max="25" step="0.5">
+    <label>Shift up / down<b id="vShY"></b></label>
+    <input type="range" id="sShY" min="-25" max="25" step="0.5">
+    <div class="row"><button id="pShapeReset" style="flex:1">Reset shape</button></div>
   </section>
 
   <section>
@@ -87,7 +99,7 @@
       <button class="sw" data-palette="green" style="background:#a3e635"></button>
       <button class="sw" data-palette="orange" style="background:#f97316"></button>
     </div>
-    <div class="small">Colour applies to the sport / playground layouts. The kart track keeps its neon colours.</div>
+    <div class="small">Colour applies to the sport layouts. The kart track keeps its neon colours.</div>
   </section>
 
   <section>
@@ -96,7 +108,7 @@
     <input type="range" id="sWidth" min="1.5" max="18" step="0.5">
     <label>Line glow <kbd>5</kbd><kbd>6</kbd><b id="vGlow"></b></label>
     <input type="range" id="sGlow" min="0" max="100" step="5">
-    <label>Court zoom / margin <kbd>7</kbd><kbd>8</kbd><b id="vScale"></b></label>
+    <label>Court zoom / margin (sport layouts) <kbd>7</kbd><kbd>8</kbd><b id="vScale"></b></label>
     <input type="range" id="sScale" min="55" max="115" step="1">
     <label>Projector brightness boost<b id="vLumen"></b></label>
     <input type="range" id="sLumen" min="100" max="250" step="5">
@@ -109,10 +121,6 @@
       <button data-surface="hardwood">Maple hardwood</button>
       <button data-surface="floodlight">Bright floodlight</button>
       <button data-surface="xray_invert">X-ray high-vis</button>
-    </div>
-    <div class="row">
-      <button id="pDims2" style="flex:1">Labels: ON <kbd>N</kbd></button>
-      <button id="pWM" style="flex:1">Centre text: ON</button>
     </div>
   </section>
 
@@ -174,7 +182,7 @@
   <section>
     <h4>Layout data</h4>
     <div class="row"><button id="pExport" style="flex:1">Copy layout</button><button id="pImport" style="flex:1">Paste layout</button></div>
-    <div class="small">Each projector PC keeps its own saved settings. Use copy / paste to move drawn lines and pickup spots between PCs.</div>
+    <div class="small">Each projector PC keeps its own saved settings. Use copy / paste to move drawn lines, shapes and pickup spots between PCs.</div>
   </section>
 </aside>
 
@@ -195,7 +203,7 @@ let SENS = parseFloat(pick('sens', 1));
 let ROT = ((parseInt(pick('rot', 0), 10) % 4) + 4) % 4;
 let CAMROT = ((parseInt(pick('camrot', 0), 10) % 4) + 4) % 4;
 let GAP = parseFloat(pick('gap', 0.5));
-let GAPG = parseFloat(pick('gapg', 0));   // gap used by the gym / sport layouts (0 = seamless floor)
+let GAPG = parseFloat(pick('gapg', 0));   // gap used by the sport layouts (0 = seamless floor)
 const curGap = () => (typeof isKart === 'function' && isKart()) ? GAP : GAPG;
 const setGap = v => { if (typeof isKart === 'function' && isKart()) GAP = v; else GAPG = v; };
 let TOTAL = 1, UNIT = 1;
@@ -242,32 +250,21 @@ function hsl(h, l, a) {
 }
 
 /* =====================================================================
-   FLOOR STUDIO ENGINE (ported from GymLine Pro)
-   Draws sport / playground lines, surfaces, and user-drawn lines into any
-   2D context. The context is injected with GL.withCtx(), so it can paint
-   straight into the kart app's static track layer.
+   FLOOR STUDIO ENGINE
+   Sport layouts are deliberately minimal: lines only, no text.
+   Each layout is sized from independent width / height (shapeW / shapeH),
+   so you can squeeze or widen it to match floor markings without zooming.
    World space = the kart app's W x H (both projectors + the gap).
    ===================================================================== */
 const GL = (function () {
-  let ctx = null;   // injected target context (shadows the kart scene ctx on purpose)
-
-  const F_MONO = 'ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace';
-  const F_SPORT = '"Arial Narrow", "Segoe UI", system-ui, sans-serif';
+  let ctx = null;   // injected target context (shadows the scene ctx on purpose)
 
   const SPORT_METADATA = {
-    multi:      { name: 'Multi-Sport Gym',        dims: '94 ft × 50 ft (28.65m × 15.24m)' },
-    track:      { name: '6-Lane Running Track',   dims: '200m Indoor Oval • 6 Lanes (1.22m/lane)' },
-    hockey:     { name: 'Ice / Floor Hockey Rink', dims: '200 ft × 85 ft (60.96m × 25.91m)' },
-    soccer:     { name: 'Soccer / Futsal Pitch',  dims: '40m × 20m (Futsal / Indoor Regulation)' },
-    tennis:     { name: 'Tennis Court',           dims: '78 ft × 36 ft (23.77m × 10.97m Doubles)' },
-    basketball: { name: 'Basketball Court',       dims: '94 ft × 50 ft (28.65m × 15.24m)' },
-    volleyball: { name: 'Volleyball Court',       dims: '18m × 9m (59 ft × 29.5 ft)' },
-    badminton:  { name: 'Badminton / Pickleball', dims: '44 ft × 20 ft (Dual Courts)' },
-    hopscotch:  { name: 'Hopscotch Playground',   dims: 'Triple Course: Classic 1-10 + Side-Step Challenge' },
-    foursquare: { name: 'Four Square & Gaga Pit', dims: '16×16 ft Four Square + 20 ft Octagonal Gaga Pit' },
-    dodgeball:  { name: 'Dodgeball Court',        dims: '60 ft × 30 ft (WDBF / NCSA Regulation)' },
-    agility:    { name: 'Agility Ladders & Circuit', dims: 'Dual 12-Rung Ladders • Hex Rings • 5-10-5 Shuttle' },
-    blank:      { name: 'Blank Custom Floor',     dims: 'Open Gym Floor Canvas • Draw your own lines' }
+    soccer:    { name: 'Soccer Field (minimal)' },
+    track:     { name: '3-Lane Running Track' },
+    tennis:    { name: 'Tennis Court' },
+    hopscotch: { name: 'Hopscotch (1-1-2-1)' },
+    blank:     { name: 'Blank Border' }
   };
   const SPORT_KEYS = Object.keys(SPORT_METADATA);
 
@@ -279,14 +276,13 @@ const GL = (function () {
 
   const state = {
     virtualW: 1920, virtualH: 1080,
-    multiLayers: { basketball: true, volleyball: true, badminton: true, trackOuter: false },
     palette: 'official',
     lineWidth: 5.0,
     lineGlow: 35,
     courtScale: 90,
     surfaceMode: 'blackout',
-    showDimensions: true,
-    showWatermark: true,
+    // per-layout shape (percent), filled in by applyShape()
+    shapeW: 100, shapeH: 100, shapeT: 100, shapeX: 0, shapeY: 0,
     drawTool: 'smart',
     drawColor: '#facc15',
     drawDashed: false,
@@ -356,127 +352,47 @@ const GL = (function () {
     ctx.restore();
   }
 
-  function getCourtRect(aspectRatio, scaleMultiplier = 1.0) {
+  // Base rect from the court-zoom slider, then independent width / height / shift.
+  // raw = true ignores the per-layout shape (used for the multi-projector stretch maths).
+  function getCourtRect(aspectRatio, scaleMultiplier = 1.0, raw = false) {
     const scale = (state.courtScale / 100) * scaleMultiplier;
     const maxW = state.virtualW * scale;
     const maxH = state.virtualH * scale;
     let w = maxW;
     let h = w / aspectRatio;
     if (h > maxH) { h = maxH; w = h * aspectRatio; }
-    const cx = state.virtualW * 0.5;
-    const cy = state.virtualH * 0.5;
+    if (!raw) { w *= state.shapeW / 100; h *= state.shapeH / 100; }
+    const cx = state.virtualW * 0.5 + (raw ? 0 : state.virtualW * state.shapeX / 100);
+    const cy = state.virtualH * 0.5 + (raw ? 0 : state.virtualH * state.shapeY / 100);
     return { x: cx - w * 0.5, y: cy - h * 0.5, w, h, cx, cy };
   }
 
-  function drawDimensionBanner(rect, titleText, dimText, colorHex = '#38bdf8') {
-    if (!state.showDimensions) return;
+  // ---------- SOCCER (minimal: border, halfway line, centre circle, one box each end) ----------
+  function drawSoccer() {
+    const { x, y, w, h, cx, cy } = getCourtRect(2.0, 1.0);
     ctx.save();
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = resolveLineColor(colorHex);
-    const fontSize = Math.max(11, Math.min(18, rect.h * 0.025));
-    ctx.font = `600 ${fontSize}px ${F_MONO}`;
-    ctx.textAlign = 'center';
-    ctx.fillText(`${titleText} • ${dimText}`, rect.cx, rect.y - Math.max(10, fontSize * 0.7));
-    ctx.restore();
-  }
-
-  function drawCenterWatermark(cx, cy, radius, label) {
-    if (!state.showWatermark) return;
-    ctx.save();
-    ctx.shadowBlur = 0;
-    ctx.globalAlpha = 0.22;
-    ctx.fillStyle = resolveLineColor('#ffffff');
-    ctx.font = `700 ${Math.max(12, radius * 0.42)}px ${F_SPORT}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(label, cx, cy);
-    ctx.restore();
-  }
-
-  // ---------- 1. BASKETBALL ----------
-  function drawBasketballCourt(customColor = '#f97316', scaleMult = 1.0, showLabels = true) {
-    const rect = getCourtRect(94 / 50, scaleMult);
-    const { x, y, w, h, cx, cy } = rect;
-    const ft = w / 94;
-    ctx.save();
-    setCourtStroke(customColor, 1.0);
+    setCourtStroke('#10b981', 1.1);
     ctx.strokeRect(x, y, w, h);
     ctx.beginPath(); ctx.moveTo(cx, y); ctx.lineTo(cx, y + h); ctx.stroke();
-    ctx.beginPath(); ctx.arc(cx, cy, 6 * ft, 0, Math.PI * 2); ctx.stroke();
-    ctx.beginPath(); ctx.arc(cx, cy, 2 * ft, 0, Math.PI * 2); ctx.stroke();
-    drawCenterWatermark(cx, cy, 6 * ft, 'BASKETBALL');
-
-    const sides = [{ dir: 1, baseX: x }, { dir: -1, baseX: x + w }];
-    const keyLen = 19 * ft, keyW = 16 * ft, ftRadius = 6 * ft, hoopOffset = 5.25 * ft;
-    const threePtRadius = 23.75 * ft, cornerThreeDist = 3 * ft;
-
-    for (const s of sides) {
-      const d = s.dir, bx = s.baseX;
-      const hoopX = bx + d * hoopOffset;
-      const keyEdgeX = bx + d * keyLen;
-
-      setCourtStroke(customColor, 1.0);
-      ctx.strokeRect(d === 1 ? bx : bx - keyLen, cy - keyW * 0.5, keyLen, keyW);
-
-      ctx.beginPath();
-      ctx.arc(keyEdgeX, cy, ftRadius, d === 1 ? -Math.PI * 0.5 : Math.PI * 0.5, d === 1 ? Math.PI * 0.5 : Math.PI * 1.5);
-      ctx.stroke();
-
-      setCourtStroke(customColor, 0.85, [6, 6]);
-      ctx.beginPath();
-      ctx.arc(keyEdgeX, cy, ftRadius, d === 1 ? Math.PI * 0.5 : -Math.PI * 0.5, d === 1 ? Math.PI * 1.5 : Math.PI * 0.5);
-      ctx.stroke();
-
-      setCourtStroke(customColor, 0.9);
-      for (const ho of [7, 8, 11, 14]) {
-        const hx = bx + d * (ho * ft);
-        ctx.beginPath(); ctx.moveTo(hx, cy - keyW * 0.5); ctx.lineTo(hx, cy - keyW * 0.5 - 1.0 * ft); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(hx, cy + keyW * 0.5); ctx.lineTo(hx, cy + keyW * 0.5 + 1.0 * ft); ctx.stroke();
-      }
-
-      const boardX = bx + d * (4 * ft);
-      ctx.beginPath(); ctx.moveTo(boardX, cy - 3 * ft); ctx.lineTo(boardX, cy + 3 * ft); ctx.stroke();
-      ctx.beginPath(); ctx.arc(hoopX, cy, 0.75 * ft, 0, Math.PI * 2); ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(hoopX, cy, 4 * ft, d === 1 ? -Math.PI * 0.5 : Math.PI * 0.5, d === 1 ? Math.PI * 0.5 : Math.PI * 1.5);
-      ctx.stroke();
-
-      const halfCourtHeight = h * 0.5;
-      const dyCorner = halfCourtHeight - cornerThreeDist;
-      const dxCorner = Math.sqrt(Math.max(0, threePtRadius * threePtRadius - dyCorner * dyCorner));
-      const arcStartX = hoopX + d * dxCorner;
-      const maxAngle = Math.atan2(dyCorner, dxCorner);
-
-      ctx.beginPath(); ctx.moveTo(bx, y + cornerThreeDist); ctx.lineTo(arcStartX, y + cornerThreeDist); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(bx, y + h - cornerThreeDist); ctx.lineTo(arcStartX, y + h - cornerThreeDist); ctx.stroke();
-      ctx.beginPath();
-      if (d === 1) ctx.arc(hoopX, cy, threePtRadius, -maxAngle, maxAngle);
-      else ctx.arc(hoopX, cy, threePtRadius, Math.PI - maxAngle, Math.PI + maxAngle);
-      ctx.stroke();
-
-      const hash28X = bx + d * (28 * ft);
-      ctx.beginPath();
-      ctx.moveTo(hash28X, y); ctx.lineTo(hash28X, y + 3 * ft);
-      ctx.moveTo(hash28X, y + h); ctx.lineTo(hash28X, y + h - 3 * ft);
-      ctx.stroke();
-    }
-    if (showLabels) drawDimensionBanner(rect, 'REGULATION BASKETBALL COURT', SPORT_METADATA.basketball.dims, customColor);
+    ctx.beginPath(); ctx.arc(cx, cy, Math.min(w, h) * 0.18, 0, Math.PI * 2); ctx.stroke();
+    const boxD = w * 0.14, boxW = h * 0.52;
+    ctx.strokeRect(x, cy - boxW / 2, boxD, boxW);
+    ctx.strokeRect(x + w - boxD, cy - boxW / 2, boxD, boxW);
     ctx.restore();
   }
 
-  // ---------- 2. RUNNING TRACK ----------
-  function drawRunningTrack(customColor = '#f43f5e', scaleMult = 1.0, lanesCount = 6, showLabels = true) {
-    const rect = getCourtRect(1.95, scaleMult);
-    const { x, y, w, h, cx, cy } = rect;
-    ctx.save();
+  // ---------- 3-LANE RUNNING TRACK (just the lane lines) ----------
+  function drawTrack() {
+    const lanes = 3;
+    const { w, h, cx, cy } = getCourtRect(1.95, 1.0);
     const outerR = h * 0.5;
     const straightHalf = Math.max(20, (w - h) * 0.5);
-    const laneWidth = (outerR * 0.46) / lanesCount;
-
-    for (let i = 0; i <= lanesCount; i++) {
+    const laneWidth = Math.min(outerR / lanes * 0.98, outerR * 0.14 * (state.shapeT / 100));
+    ctx.save();
+    for (let i = 0; i <= lanes; i++) {
       const r = outerR - i * laneWidth;
-      const isBorder = i === 0 || i === lanesCount;
-      setCourtStroke(isBorder ? '#ffffff' : customColor, isBorder ? 1.15 : 0.75);
+      const isBorder = i === 0 || i === lanes;
+      setCourtStroke(isBorder ? '#ffffff' : '#f43f5e', isBorder ? 1.15 : 0.85);
       ctx.beginPath();
       ctx.moveTo(cx - straightHalf, cy - r);
       ctx.lineTo(cx + straightHalf, cy - r);
@@ -486,681 +402,66 @@ const GL = (function () {
       ctx.closePath();
       ctx.stroke();
     }
-
-    const finishX = cx + straightHalf * 0.55;
-    const innerR = outerR - lanesCount * laneWidth;
-    setCourtStroke('#ffffff', 1.4);
-    ctx.beginPath(); ctx.moveTo(finishX, cy + innerR); ctx.lineTo(finishX, cy + outerR); ctx.stroke();
-
-    const fontSize = Math.max(10, laneWidth * 0.58);
-    ctx.font = `700 ${fontSize}px ${F_MONO}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-
-    for (let lane = 1; lane <= lanesCount; lane++) {
-      const laneMidR = innerR + (lane - 0.5) * laneWidth;
-      const laneInR = innerR + (lane - 1) * laneWidth;
-      const laneOutR = innerR + lane * laneWidth;
-
-      ctx.save();
-      ctx.shadowBlur = 0;
-      ctx.fillStyle = resolveLineColor('#facc15');
-      ctx.fillText(String(lane), finishX - laneWidth * 0.9, cy + laneMidR);
-      ctx.restore();
-
-      const staggerAngle = Math.PI * 0.5 + (lane - 1) * 0.14;
-      const sx1 = (cx - straightHalf) + Math.cos(staggerAngle) * laneInR;
-      const sy1 = cy + Math.sin(staggerAngle) * laneInR;
-      const sx2 = (cx - straightHalf) + Math.cos(staggerAngle) * laneOutR;
-      const sy2 = cy + Math.sin(staggerAngle) * laneOutR;
-      setCourtStroke('#facc15', 1.0);
-      ctx.beginPath(); ctx.moveTo(sx1, sy1); ctx.lineTo(sx2, sy2); ctx.stroke();
-
-      const relayX1 = cx - straightHalf * 0.35 + (lane - 1) * (laneWidth * 0.45);
-      const relayX2 = relayX1 + straightHalf * 0.45;
-      setCourtStroke('#38bdf8', 0.85);
-      ctx.beginPath();
-      ctx.moveTo(relayX1, cy - laneInR - 3); ctx.lineTo(relayX1, cy - laneOutR + 3);
-      ctx.moveTo(relayX2, cy - laneInR - 3); ctx.lineTo(relayX2, cy - laneOutR + 3);
-      ctx.stroke();
-    }
-
-    const sprintLanes = 4;
-    const sprintTotalH = innerR * 1.1;
-    const sprintLaneH = sprintTotalH / sprintLanes;
-    setCourtStroke(customColor, 0.65, [8, 8]);
-    for (let s = 0; s <= sprintLanes; s++) {
-      const sy = cy - sprintTotalH * 0.5 + s * sprintLaneH;
-      ctx.beginPath(); ctx.moveTo(cx - straightHalf * 0.95, sy); ctx.lineTo(cx + straightHalf * 0.95, sy); ctx.stroke();
-    }
-    drawCenterWatermark(cx, cy, innerR * 0.7, 'TRACK & FIELD');
-    if (showLabels) drawDimensionBanner(rect, '6-LANE INDOOR TRACK & SPRINT STRAIGHT', SPORT_METADATA.track.dims, customColor);
     ctx.restore();
   }
 
-  // ---------- 3. HOCKEY ----------
-  function drawHockeyRink() {
-    const rect = getCourtRect(200 / 85, 1.0);
-    const { x, y, w, h, cx, cy } = rect;
-    const ft = w / 200;
-    const cornerR = 28 * ft;
-    ctx.save();
-
-    function traceRinkBoards() {
-      ctx.beginPath();
-      ctx.moveTo(x + cornerR, y);
-      ctx.lineTo(x + w - cornerR, y);
-      ctx.arcTo(x + w, y, x + w, y + cornerR, cornerR);
-      ctx.lineTo(x + w, y + h - cornerR);
-      ctx.arcTo(x + w, y + h, x + w - cornerR, y + h, cornerR);
-      ctx.lineTo(x + cornerR, y + h);
-      ctx.arcTo(x, y + h, x, y + h - cornerR, cornerR);
-      ctx.lineTo(x, y + cornerR);
-      ctx.arcTo(x, y, x + cornerR, y, cornerR);
-      ctx.closePath();
-    }
-
-    ctx.save();
-    traceRinkBoards();
-    ctx.clip();
-
-    const goalOffset = 11 * ft;
-    setCourtStroke('#ef4444', 0.95);
-    ctx.beginPath();
-    ctx.moveTo(x + goalOffset, y); ctx.lineTo(x + goalOffset, y + h);
-    ctx.moveTo(x + w - goalOffset, y); ctx.lineTo(x + w - goalOffset, y + h);
-    ctx.stroke();
-
-    const blueOffset = 25 * ft;
-    setCourtStroke('#38bdf8', 1.5);
-    ctx.beginPath();
-    ctx.moveTo(cx - blueOffset, y); ctx.lineTo(cx - blueOffset, y + h);
-    ctx.moveTo(cx + blueOffset, y); ctx.lineTo(cx + blueOffset, y + h);
-    ctx.stroke();
-
-    setCourtStroke('#ef4444', 1.5, [10, 8]);
-    ctx.beginPath(); ctx.moveTo(cx, y); ctx.lineTo(cx, y + h); ctx.stroke();
-
-    setCourtStroke('#38bdf8', 1.0);
-    ctx.beginPath(); ctx.arc(cx, cy, 15 * ft, 0, Math.PI * 2); ctx.stroke();
-    ctx.beginPath(); ctx.arc(cx, cy, 1.3 * ft, 0, Math.PI * 2); ctx.fill();
-    drawCenterWatermark(cx, cy, 15 * ft, 'HOCKEY');
-
-    setCourtStroke('#ef4444', 1.0);
-    const nzOffsetsX = [cx - blueOffset + 5 * ft, cx + blueOffset - 5 * ft];
-    const faceoffOffsetsY = [cy - 22 * ft, cy + 22 * ft];
-    for (const nx of nzOffsetsX) for (const ny of faceoffOffsetsY) {
-      ctx.beginPath(); ctx.arc(nx, ny, 1.2 * ft, 0, Math.PI * 2); ctx.fill();
-    }
-
-    const endSides = [
-      { dir: 1, gx: x + goalOffset, boardX: x },
-      { dir: -1, gx: x + w - goalOffset, boardX: x + w }
-    ];
-    for (const s of endSides) {
-      const d = s.dir;
-      const fx = s.gx + d * (20 * ft);
-
-      setCourtStroke('#ef4444', 0.85);
-      ctx.beginPath();
-      ctx.moveTo(s.gx, cy - 11 * ft); ctx.lineTo(s.boardX, cy - 14 * ft);
-      ctx.moveTo(s.gx, cy + 11 * ft); ctx.lineTo(s.boardX, cy + 14 * ft);
-      ctx.stroke();
-
-      setCourtStroke('#38bdf8', 1.05);
-      ctx.beginPath();
-      ctx.arc(s.gx, cy, 6 * ft, d === 1 ? -Math.PI * 0.5 : Math.PI * 0.5, d === 1 ? Math.PI * 0.5 : Math.PI * 1.5);
-      ctx.stroke();
-
-      setCourtStroke('#ffffff', 1.0);
-      ctx.strokeRect(d === 1 ? s.gx - 3.5 * ft : s.gx, cy - 3 * ft, 3.5 * ft, 6 * ft);
-
-      setCourtStroke('#ef4444', 0.95);
-      for (const fy of faceoffOffsetsY) {
-        ctx.beginPath(); ctx.arc(fx, fy, 15 * ft, 0, Math.PI * 2); ctx.stroke();
-        ctx.beginPath(); ctx.arc(fx, fy, 1.2 * ft, 0, Math.PI * 2); ctx.fill();
-        for (const hs of [-1, 1]) {
-          ctx.beginPath();
-          ctx.moveTo(fx - 2 * ft, fy + hs * 15 * ft); ctx.lineTo(fx - 2 * ft, fy + hs * 17 * ft);
-          ctx.moveTo(fx + 2 * ft, fy + hs * 15 * ft); ctx.lineTo(fx + 2 * ft, fy + hs * 17 * ft);
-          ctx.stroke();
-        }
-      }
-    }
-
-    setCourtStroke('#ef4444', 0.9);
-    ctx.beginPath(); ctx.arc(cx, y + h, 10 * ft, Math.PI, 0); ctx.stroke();
-    ctx.restore();
-
-    setCourtStroke('#ffffff', 1.35);
-    traceRinkBoards();
-    ctx.stroke();
-    drawDimensionBanner(rect, 'ICE / FLOOR HOCKEY RINK', SPORT_METADATA.hockey.dims, '#38bdf8');
-    ctx.restore();
-  }
-
-  // ---------- 4. SOCCER ----------
-  function drawSoccerPitch() {
-    const rect = getCourtRect(2.0, 1.0);
-    const { x, y, w, h, cx, cy } = rect;
-    const m = w / 100;
-    ctx.save();
-    setCourtStroke('#10b981', 1.1);
-    ctx.strokeRect(x, y, w, h);
-    ctx.beginPath(); ctx.moveTo(cx, y); ctx.lineTo(cx, y + h); ctx.stroke();
-    ctx.beginPath(); ctx.arc(cx, cy, 9.15 * m, 0, Math.PI * 2); ctx.stroke();
-    ctx.beginPath(); ctx.arc(cx, cy, 0.7 * m, 0, Math.PI * 2); ctx.fill();
-    drawCenterWatermark(cx, cy, 9.15 * m, 'SOCCER / FUTSAL');
-
-    const cornerR = 2.2 * m;
-    ctx.beginPath(); ctx.arc(x, y, cornerR, 0, Math.PI * 0.5); ctx.stroke();
-    ctx.beginPath(); ctx.arc(x + w, y, cornerR, Math.PI * 0.5, Math.PI); ctx.stroke();
-    ctx.beginPath(); ctx.arc(x + w, y + h, cornerR, Math.PI, Math.PI * 1.5); ctx.stroke();
-    ctx.beginPath(); ctx.arc(x, y + h, cornerR, Math.PI * 1.5, Math.PI * 2); ctx.stroke();
-
-    const penDepth = 16.5 * m, penWidth = 40.3 * m, goalBoxDepth = 5.5 * m, goalBoxWidth = 18.3 * m;
-    const penSpotDist = 11 * m, penArcR = 9.15 * m;
-    const arcAngle = Math.acos((penDepth - penSpotDist) / penArcR);
-
-    for (const s of [{ dir: 1, gx: x }, { dir: -1, gx: x + w }]) {
-      const d = s.dir, gx = s.gx;
-      ctx.strokeRect(d === 1 ? gx : gx - penDepth, cy - penWidth * 0.5, penDepth, penWidth);
-      ctx.strokeRect(d === 1 ? gx : gx - goalBoxDepth, cy - goalBoxWidth * 0.5, goalBoxDepth, goalBoxWidth);
-
-      setCourtStroke('#ffffff', 1.0);
-      ctx.strokeRect(d === 1 ? gx - 2.4 * m : gx, cy - 3.66 * m, 2.4 * m, 7.32 * m);
-
-      setCourtStroke('#10b981', 1.1);
-      const spotX = gx + d * penSpotDist;
-      ctx.beginPath(); ctx.arc(spotX, cy, 0.65 * m, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath();
-      if (d === 1) ctx.arc(spotX, cy, penArcR, -arcAngle, arcAngle);
-      else ctx.arc(spotX, cy, penArcR, Math.PI - arcAngle, Math.PI + arcAngle);
-      ctx.stroke();
-    }
-    drawDimensionBanner(rect, 'SOCCER / FUTSAL PITCH', SPORT_METADATA.soccer.dims, '#10b981');
-    ctx.restore();
-  }
-
-  // ---------- 5. TENNIS ----------
-  function drawTennisCourt() {
-    const rect = getCourtRect(78 / 36, 1.0);
-    const { x, y, w, h, cx, cy } = rect;
-    const ft = w / 78;
+  // ---------- TENNIS (lines only) ----------
+  function drawTennis() {
+    const { x, y, w, h, cx, cy } = getCourtRect(78 / 36, 1.0);
     ctx.save();
     setCourtStroke('#a3e635', 1.1);
     ctx.strokeRect(x, y, w, h);
 
-    const alley = 4.5 * ft;
+    const alley = h * (4.5 / 36);
     const singlesTop = y + alley, singlesBot = y + h - alley;
     ctx.beginPath();
     ctx.moveTo(x, singlesTop); ctx.lineTo(x + w, singlesTop);
     ctx.moveTo(x, singlesBot); ctx.lineTo(x + w, singlesBot);
     ctx.stroke();
 
-    const srvDist = 21 * ft;
+    const srvDist = w * (21 / 78);
     ctx.beginPath();
     ctx.moveTo(cx - srvDist, singlesTop); ctx.lineTo(cx - srvDist, singlesBot);
     ctx.moveTo(cx + srvDist, singlesTop); ctx.lineTo(cx + srvDist, singlesBot);
     ctx.stroke();
     ctx.beginPath(); ctx.moveTo(cx - srvDist, cy); ctx.lineTo(cx + srvDist, cy); ctx.stroke();
 
-    const markLen = 1.2 * ft;
+    const markLen = w * (1.2 / 78);
     ctx.beginPath();
     ctx.moveTo(x, cy); ctx.lineTo(x + markLen, cy);
     ctx.moveTo(x + w, cy); ctx.lineTo(x + w - markLen, cy);
     ctx.stroke();
 
-    const netOverhang = 3 * ft;
     setCourtStroke('#ffffff', 1.25, [8, 6]);
-    ctx.beginPath(); ctx.moveTo(cx, y - netOverhang); ctx.lineTo(cx, y + h + netOverhang); ctx.stroke();
-
-    setCourtStroke('#ffffff', 1.2);
-    ctx.beginPath();
-    ctx.arc(cx, y - netOverhang, 0.9 * ft, 0, Math.PI * 2);
-    ctx.arc(cx, y + h + netOverhang, 0.9 * ft, 0, Math.PI * 2);
-    ctx.fill();
-
-    drawCenterWatermark(cx, cy, 8 * ft, 'TENNIS');
-    drawDimensionBanner(rect, 'REGULATION TENNIS COURT (DOUBLES & SINGLES)', SPORT_METADATA.tennis.dims, '#a3e635');
+    ctx.beginPath(); ctx.moveTo(cx, y - h * 0.08); ctx.lineTo(cx, y + h + h * 0.08); ctx.stroke();
     ctx.restore();
   }
 
-  // ---------- 6. VOLLEYBALL ----------
-  function drawVolleyballCourt(customColor = '#22d3ee', scaleMult = 0.88, showLabels = true) {
-    const rect = getCourtRect(18 / 9, scaleMult);
-    const { x, y, w, h, cx, cy } = rect;
-    const m = w / 18;
-    ctx.save();
-    setCourtStroke(customColor, 1.1);
-    ctx.strokeRect(x, y, w, h);
-    ctx.beginPath(); ctx.moveTo(cx, y - 0.8 * m); ctx.lineTo(cx, y + h + 0.8 * m); ctx.stroke();
-
-    const attackDist = 3 * m;
-    ctx.beginPath();
-    ctx.moveTo(cx - attackDist, y); ctx.lineTo(cx - attackDist, y + h);
-    ctx.moveTo(cx + attackDist, y); ctx.lineTo(cx + attackDist, y + h);
-    ctx.stroke();
-
-    setCourtStroke(customColor, 0.9, [5, 5]);
-    const extLen = 1.75 * m;
-    for (const ax of [cx - attackDist, cx + attackDist]) {
-      ctx.beginPath();
-      ctx.moveTo(ax, y - extLen); ctx.lineTo(ax, y);
-      ctx.moveTo(ax, y + h); ctx.lineTo(ax, y + h + extLen);
-      ctx.stroke();
-    }
-
-    setCourtStroke(customColor, 0.95);
-    const srvTick = 0.6 * m;
-    for (const bx of [x, x + w]) {
-      const dir = bx === x ? -1 : 1;
-      ctx.beginPath();
-      ctx.moveTo(bx + dir * 0.2 * m, y); ctx.lineTo(bx + dir * (0.2 * m + srvTick), y);
-      ctx.moveTo(bx + dir * 0.2 * m, y + h); ctx.lineTo(bx + dir * (0.2 * m + srvTick), y + h);
-      ctx.stroke();
-    }
-    drawCenterWatermark(cx, cy, 2.2 * m, 'VOLLEYBALL');
-    if (showLabels) drawDimensionBanner(rect, 'REGULATION VOLLEYBALL COURT', SPORT_METADATA.volleyball.dims, customColor);
-    ctx.restore();
-  }
-
-  // ---------- 7. BADMINTON / PICKLEBALL ----------
-  function drawSingleBadmintonPickleCourt(cx, cy, courtW, courtH, colorHex, label = '') {
-    const x = cx - courtW * 0.5;
-    const y = cy - courtH * 0.5;
-    const ft = courtW / 44;
-    ctx.save();
-    setCourtStroke(colorHex, 0.95);
-    ctx.strokeRect(x, y, courtW, courtH);
-
-    const alley = 1.5 * ft;
-    ctx.beginPath();
-    ctx.moveTo(x, y + alley); ctx.lineTo(x + courtW, y + alley);
-    ctx.moveTo(x, y + courtH - alley); ctx.lineTo(x + courtW, y + courtH - alley);
-    ctx.stroke();
-
-    setCourtStroke('#ffffff', 1.0, [6, 5]);
-    ctx.beginPath(); ctx.moveTo(cx, y - 0.8 * ft); ctx.lineTo(cx, y + courtH + 0.8 * ft); ctx.stroke();
-
-    setCourtStroke(colorHex, 0.95);
-    const kitchenDist = 6.75 * ft;
-    ctx.beginPath();
-    ctx.moveTo(cx - kitchenDist, y); ctx.lineTo(cx - kitchenDist, y + courtH);
-    ctx.moveTo(cx + kitchenDist, y); ctx.lineTo(cx + kitchenDist, y + courtH);
-    ctx.stroke();
-
-    const backAlley = 2.5 * ft;
-    ctx.beginPath();
-    ctx.moveTo(x + backAlley, y); ctx.lineTo(x + backAlley, y + courtH);
-    ctx.moveTo(x + courtW - backAlley, y); ctx.lineTo(x + courtW - backAlley, y + courtH);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(x, cy); ctx.lineTo(cx - kitchenDist, cy);
-    ctx.moveTo(cx + kitchenDist, cy); ctx.lineTo(x + courtW, cy);
-    ctx.stroke();
-
-    if (label && state.showWatermark) drawCenterWatermark(cx, cy, 4 * ft, label);
-    ctx.restore();
-  }
-
-  function drawDualBadmintonCourts(customColor = '#e879f9', isOverlay = false) {
-    const outerRect = getCourtRect(94 / 50, 1.0);
-    const subW = outerRect.w * 0.42;
-    const subH = subW * (20 / 44);
-    const leftCX = outerRect.cx - outerRect.w * 0.25;
-    const rightCX = outerRect.cx + outerRect.w * 0.25;
-    drawSingleBadmintonPickleCourt(leftCX, outerRect.cy, subW, subH, customColor, isOverlay ? '' : 'COURT 1');
-    drawSingleBadmintonPickleCourt(rightCX, outerRect.cy, subW, subH, customColor, isOverlay ? '' : 'COURT 2');
-    if (!isOverlay) drawDimensionBanner(outerRect, 'DUAL BADMINTON & PICKLEBALL COURTS', SPORT_METADATA.badminton.dims, customColor);
-  }
-
-  // ---------- 8. MULTI-SPORT ----------
-  function drawMultiSportGymFloor() {
-    if (state.multiLayers.trackOuter) drawRunningTrack('#f43f5e', 1.06, 3, false);
-    if (state.multiLayers.badminton) drawDualBadmintonCourts('#facc15', true);
-    if (state.multiLayers.basketball) drawBasketballCourt('#f97316', 0.94, false);
-    if (state.multiLayers.volleyball) drawVolleyballCourt('#38bdf8', 0.68, false);
-    const rect = getCourtRect(94 / 50, 0.96);
-    drawDimensionBanner(rect, 'MULTI-SPORT GYMNASIUM FLOOR OVERLAY', SPORT_METADATA.multi.dims, '#10b981');
-  }
-
-  // ---------- 9. HOPSCOTCH ----------
-  function drawClassicHopscotchLane(cx, cy, maxH, dir = 1, courseLabel = 'HOPSCOTCH A') {
-    const boxSize = maxH / 8.8;
-    const startX = cx - dir * (boxSize * 3.8);
-    const rows = [
-      { nums: [1], color: '#facc15' }, { nums: [2, 3], color: '#38bdf8' }, { nums: [4], color: '#a3e635' },
-      { nums: [5, 6], color: '#f472b6' }, { nums: [7], color: '#fb923c' }, { nums: [8, 9], color: '#22d3ee' },
-      { nums: [10], color: '#facc15' }
+  // ---------- HOPSCOTCH: one lane, left to right, 1 - 1 - 2 - 1 ----------
+  function drawHopscotch() {
+    const { w, h, cx, cy } = getCourtRect(2.0, 0.7);
+    const k = Math.max(0.3, state.shapeT / 100);
+    const cw = (w / 4) * k, ch = (h / 2) * k;
+    const x0 = cx - cw * 2;
+    const cols = [
+      { n: 1, c: '#facc15' }, { n: 1, c: '#38bdf8' }, { n: 2, c: '#a3e635' }, { n: 1, c: '#f472b6' }
     ];
     ctx.save();
-
-    const launchCenterX = startX - dir * (boxSize * 0.75);
-    setCourtStroke('#ffffff', 0.9, [6, 5]);
-    ctx.strokeRect(launchCenterX - boxSize * 0.42, cy - boxSize * 0.6, boxSize * 0.84, boxSize * 1.2);
-    ctx.font = `700 ${Math.max(10, boxSize * 0.22)}px ${F_SPORT}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = resolveLineColor('#ffffff');
-    ctx.fillText('START', launchCenterX, cy);
-
-    for (let r = 0; r < rows.length; r++) {
-      const row = rows[r];
-      const cellCenterX = startX + dir * (r * boxSize);
-      const cellX = cellCenterX - boxSize * 0.5;
-      setCourtStroke(row.color, 1.15);
-      if (row.nums.length === 1) {
-        ctx.strokeRect(cellX, cy - boxSize * 0.5, boxSize, boxSize);
-        ctx.save();
-        ctx.shadowBlur = 0;
-        ctx.fillStyle = resolveLineColor(row.color);
-        ctx.font = `700 ${Math.max(14, boxSize * 0.46)}px ${F_SPORT}`;
-        ctx.fillText(String(row.nums[0]), cellCenterX, cy);
-        ctx.restore();
-      } else {
-        ctx.strokeRect(cellX, cy - boxSize, boxSize, boxSize);
-        ctx.strokeRect(cellX, cy, boxSize, boxSize);
-        ctx.save();
-        ctx.shadowBlur = 0;
-        ctx.fillStyle = resolveLineColor(row.color);
-        ctx.font = `700 ${Math.max(14, boxSize * 0.46)}px ${F_SPORT}`;
-        ctx.fillText(String(row.nums[0]), cellCenterX, cy - boxSize * 0.5);
-        ctx.fillText(String(row.nums[1]), cellCenterX, cy + boxSize * 0.5);
-        ctx.restore();
-      }
-    }
-
-    const endEdgeX = startX + dir * (6.5 * boxSize);
-    const domeRadius = boxSize * 0.95;
-    setCourtStroke('#a3e635', 1.2);
-    ctx.beginPath();
-    if (dir === 1) ctx.arc(endEdgeX, cy, domeRadius, -Math.PI * 0.5, Math.PI * 0.5);
-    else ctx.arc(endEdgeX, cy, domeRadius, Math.PI * 0.5, Math.PI * 1.5);
-    ctx.closePath();
-    ctx.stroke();
-
-    ctx.save();
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = resolveLineColor('#a3e635');
-    ctx.font = `700 ${Math.max(11, boxSize * 0.28)}px ${F_SPORT}`;
-    ctx.fillText('SKY / REST', endEdgeX + dir * (domeRadius * 0.48), cy);
-    ctx.restore();
-
-    if (state.showWatermark) {
-      ctx.save();
-      ctx.shadowBlur = 0;
-      ctx.globalAlpha = 0.65;
-      ctx.fillStyle = resolveLineColor('#ffffff');
-      ctx.font = `700 ${Math.max(11, boxSize * 0.24)}px ${F_MONO}`;
-      ctx.fillText(courseLabel, cx, cy + boxSize * 1.45);
-      ctx.restore();
-    }
+    cols.forEach((col, i) => {
+      const bx = x0 + i * cw;
+      setCourtStroke(col.c, 1.15);
+      if (col.n === 1) ctx.strokeRect(bx, cy - ch / 2, cw, ch);
+      else { ctx.strokeRect(bx, cy - ch, cw, ch); ctx.strokeRect(bx, cy, cw, ch); }
+    });
     ctx.restore();
   }
 
-  function drawHopscotchPlayground() {
-    const rect = getCourtRect(1.95, 1.0);
-    const { x, y, w, h, cx, cy } = rect;
+  // ---------- BLANK: border only ----------
+  function drawBlank() {
+    const { x, y, w, h } = getCourtRect(94 / 50, 1.0);
     ctx.save();
-    setCourtStroke('#38bdf8', 0.8, [10, 8]);
-    ctx.strokeRect(x, y, w, h);
-
-    const laneSpan = w * 0.42;
-    drawClassicHopscotchLane(cx - w * 0.24, cy - h * 0.22, laneSpan, 1, 'COURSE 1 • CLASSIC 1–10');
-    drawClassicHopscotchLane(cx - w * 0.24, cy + h * 0.24, laneSpan, -1, 'COURSE 2 • REVERSE 1–10');
-
-    const rightCX = cx + w * 0.24;
-    const stepR = Math.min(w * 0.042, h * 0.075);
-    const diamondPts = [
-      { dx: -3.2, dy: 0, n: '1', c: '#facc15' }, { dx: -2.2, dy: -1.1, n: '2', c: '#38bdf8' },
-      { dx: -2.2, dy: 1.1, n: '3', c: '#38bdf8' }, { dx: -1.1, dy: 0, n: '4', c: '#a3e635' },
-      { dx: 0.0, dy: -1.3, n: '5', c: '#f472b6' }, { dx: 0.0, dy: 1.3, n: '6', c: '#f472b6' },
-      { dx: 1.1, dy: 0, n: '7', c: '#fb923c' }, { dx: 2.2, dy: -1.1, n: '8', c: '#22d3ee' },
-      { dx: 2.2, dy: 1.1, n: '9', c: '#22d3ee' }, { dx: 3.3, dy: 0, n: '10', c: '#facc15' }
-    ];
-    setCourtStroke('#ffffff', 0.65, [5, 5]);
-    ctx.beginPath();
-    ctx.moveTo(rightCX + diamondPts[0].dx * stepR * 1.45, cy);
-    ctx.lineTo(rightCX + diamondPts[3].dx * stepR * 1.45, cy);
-    ctx.lineTo(rightCX + diamondPts[6].dx * stepR * 1.45, cy);
-    ctx.lineTo(rightCX + diamondPts[9].dx * stepR * 1.45, cy);
-    ctx.stroke();
-
-    for (const pt of diamondPts) {
-      const px = rightCX + pt.dx * stepR * 1.45;
-      const py = cy + pt.dy * stepR * 1.45;
-      setCourtStroke(pt.c, 1.15);
-      ctx.beginPath(); ctx.arc(px, py, stepR, 0, Math.PI * 2); ctx.stroke();
-      ctx.save();
-      ctx.shadowBlur = 0;
-      ctx.fillStyle = resolveLineColor(pt.c);
-      ctx.font = `700 ${Math.max(13, stepR * 0.78)}px ${F_SPORT}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(pt.n, px, py);
-      ctx.restore();
-    }
-
-    if (state.showWatermark) {
-      ctx.save();
-      ctx.shadowBlur = 0;
-      ctx.globalAlpha = 0.65;
-      ctx.fillStyle = resolveLineColor('#ffffff');
-      ctx.font = `700 ${Math.max(11, stepR * 0.42)}px ${F_MONO}`;
-      ctx.textAlign = 'center';
-      ctx.fillText('COURSE 3 • SIDE-STEP RING HOP (1–10)', rightCX, cy + stepR * 3.3);
-      ctx.restore();
-    }
-    drawDimensionBanner(rect, 'PLAYGROUND HOPSCOTCH COURSES (CLASSIC & RING HOP)', SPORT_METADATA.hopscotch.dims, '#facc15');
-    ctx.restore();
-  }
-
-  // ---------- 10. FOUR SQUARE & GAGA ----------
-  function drawFourSquareAndGaga() {
-    const rect = getCourtRect(1.95, 1.0);
-    const { x, y, w, h, cx, cy } = rect;
-    ctx.save();
-
-    const fsSize = Math.min(w * 0.43, h * 0.84);
-    const fsCX = cx - w * 0.24, fsCY = cy;
-    const fsX = fsCX - fsSize * 0.5, fsY = fsCY - fsSize * 0.5;
-    const halfS = fsSize * 0.5;
-
-    setCourtStroke('#f472b6', 1.25);
-    ctx.strokeRect(fsX, fsY, fsSize, fsSize);
-    ctx.beginPath();
-    ctx.moveTo(fsCX, fsY); ctx.lineTo(fsCX, fsY + fsSize);
-    ctx.moveTo(fsX, fsCY); ctx.lineTo(fsX + fsSize, fsCY);
-    ctx.stroke();
-
-    setCourtStroke('#facc15', 1.1);
-    ctx.beginPath(); ctx.moveTo(fsX, fsY + halfS * 0.42); ctx.lineTo(fsX + halfS * 0.42, fsY); ctx.stroke();
-
     setCourtStroke('#38bdf8', 1.0);
-    ctx.beginPath(); ctx.arc(fsCX, fsCY, fsSize * 0.08, 0, Math.PI * 2); ctx.stroke();
-
-    const quads = [
-      { qx: fsX + halfS * 0.5, qy: fsY + halfS * 0.5, num: '4', sub: 'KING / SERVE', col: '#facc15' },
-      { qx: fsCX + halfS * 0.5, qy: fsY + halfS * 0.5, num: '3', sub: 'QUEEN', col: '#38bdf8' },
-      { qx: fsCX + halfS * 0.5, qy: fsCY + halfS * 0.5, num: '2', sub: 'JACK', col: '#a3e635' },
-      { qx: fsX + halfS * 0.5, qy: fsCY + halfS * 0.5, num: '1', sub: 'ENTRY', col: '#f472b6' }
-    ];
-    for (const qd of quads) {
-      ctx.save();
-      ctx.shadowBlur = 0;
-      ctx.fillStyle = resolveLineColor(qd.col);
-      ctx.font = `700 ${Math.max(20, halfS * 0.36)}px ${F_SPORT}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(qd.num, qd.qx, qd.qy - halfS * 0.06);
-      ctx.font = `600 ${Math.max(10, halfS * 0.1)}px ${F_MONO}`;
-      ctx.fillText(qd.sub, qd.qx, qd.qy + halfS * 0.22);
-      ctx.restore();
-    }
-
-    setCourtStroke('#ffffff', 0.9, [6, 6]);
-    ctx.beginPath();
-    ctx.moveTo(fsX - fsSize * 0.08, fsY + fsSize);
-    ctx.lineTo(fsX + halfS * 0.7, fsY + fsSize + fsSize * 0.08);
-    ctx.stroke();
-
-    const gagaCX = cx + w * 0.24, gagaCY = cy, gagaR = fsSize * 0.52;
-    setCourtStroke('#22d3ee', 1.3);
-    ctx.beginPath();
-    for (let i = 0; i < 8; i++) {
-      const angle = (i * Math.PI) / 4 + Math.PI / 8;
-      const vx = gagaCX + Math.cos(angle) * gagaR;
-      const vy = gagaCY + Math.sin(angle) * gagaR;
-      if (i === 0) ctx.moveTo(vx, vy); else ctx.lineTo(vx, vy);
-    }
-    ctx.closePath();
-    ctx.stroke();
-
-    setCourtStroke('#facc15', 0.9, [8, 6]);
-    ctx.beginPath(); ctx.arc(gagaCX, gagaCY, gagaR * 0.45, 0, Math.PI * 2); ctx.stroke();
-    setCourtStroke('#f43f5e', 1.1);
-    ctx.beginPath(); ctx.arc(gagaCX, gagaCY, gagaR * 0.08, 0, Math.PI * 2); ctx.fill();
-
-    drawCenterWatermark(gagaCX, gagaCY - gagaR * 0.22, gagaR * 0.55, 'GAGA PIT');
-    drawDimensionBanner(rect, 'FOUR SQUARE COURT & OCTAGONAL GAGA PIT', SPORT_METADATA.foursquare.dims, '#f472b6');
-    ctx.restore();
-  }
-
-  // ---------- 11. DODGEBALL ----------
-  function drawDodgeballCourt() {
-    const rect = getCourtRect(60 / 30, 1.0);
-    const { x, y, w, h, cx, cy } = rect;
-    const ft = w / 60;
-    ctx.save();
-    setCourtStroke('#ef4444', 1.2);
     ctx.strokeRect(x, y, w, h);
-
-    setCourtStroke('#ffffff', 1.35);
-    ctx.beginPath(); ctx.moveTo(cx, y); ctx.lineTo(cx, y + h); ctx.stroke();
-
-    const neutralDist = 3 * ft;
-    setCourtStroke('#facc15', 0.95, [8, 6]);
-    ctx.beginPath();
-    ctx.moveTo(cx - neutralDist, y); ctx.lineTo(cx - neutralDist, y + h);
-    ctx.moveTo(cx + neutralDist, y); ctx.lineTo(cx + neutralDist, y + h);
-    ctx.stroke();
-
-    const attackDist = 10 * ft;
-    setCourtStroke('#38bdf8', 1.15);
-    ctx.beginPath();
-    ctx.moveTo(cx - attackDist, y); ctx.lineTo(cx - attackDist, y + h);
-    ctx.moveTo(cx + attackDist, y); ctx.lineTo(cx + attackDist, y + h);
-    ctx.stroke();
-
-    const ballCount = 6;
-    const spacing = h / (ballCount + 1);
-    setCourtStroke('#facc15', 1.1);
-    for (let i = 1; i <= ballCount; i++) {
-      const by = y + i * spacing;
-      ctx.beginPath(); ctx.arc(cx, by, 0.85 * ft, 0, Math.PI * 2); ctx.stroke();
-      ctx.beginPath(); ctx.arc(cx, by, 0.35 * ft, 0, Math.PI * 2); ctx.fill();
-    }
-
-    setCourtStroke('#ef4444', 0.85, [5, 5]);
-    ctx.strokeRect(x + 2 * ft, y + h + 1.2 * ft, 14 * ft, 2.5 * ft);
-    ctx.strokeRect(x + w - 16 * ft, y + h + 1.2 * ft, 14 * ft, 2.5 * ft);
-
-    drawCenterWatermark(cx - 18 * ft, cy, 7 * ft, 'TEAM A');
-    drawCenterWatermark(cx + 18 * ft, cy, 7 * ft, 'TEAM B');
-    drawDimensionBanner(rect, 'REGULATION DODGEBALL COURT (6 BALL)', SPORT_METADATA.dodgeball.dims, '#ef4444');
-    ctx.restore();
-  }
-
-  // ---------- 12. AGILITY ----------
-  function drawAgilityCircuit() {
-    const rect = getCourtRect(1.95, 1.0);
-    const { x, y, w, h, cx, cy } = rect;
-    ctx.save();
-
-    const ladderW = w * 0.78, ladderH = h * 0.14, rungs = 12;
-    const rungW = ladderW / rungs;
-    const ladderStartX = cx - ladderW * 0.5;
-    const ladderYPositions = [y + h * 0.08, y + h - h * 0.08 - ladderH];
-
-    for (let lIdx = 0; lIdx < ladderYPositions.length; lIdx++) {
-      const ly = ladderYPositions[lIdx];
-      const ladderColor = lIdx === 0 ? '#facc15' : '#22d3ee';
-      setCourtStroke(ladderColor, 1.15);
-      ctx.strokeRect(ladderStartX, ly, ladderW, ladderH);
-      for (let r = 1; r <= rungs; r++) {
-        const rx = ladderStartX + r * rungW;
-        if (r < rungs) { ctx.beginPath(); ctx.moveTo(rx, ly); ctx.lineTo(rx, ly + ladderH); ctx.stroke(); }
-        ctx.save();
-        ctx.shadowBlur = 0;
-        ctx.fillStyle = resolveLineColor(ladderColor);
-        ctx.font = `700 ${Math.max(10, ladderH * 0.28)}px ${F_MONO}`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(String(r), rx - rungW * 0.5, ly + ladderH * 0.5);
-        ctx.restore();
-      }
-    }
-
-    const hexR = Math.min(w * 0.042, h * 0.085);
-    const hexCenterBaseX = cx - w * 0.22;
-    const hexOffsets = [
-      { dx: -2.1, dy: -0.95, c: '#a3e635' }, { dx: -0.7, dy: 0.95, c: '#a3e635' },
-      { dx: 0.7, dy: -0.95, c: '#a3e635' }, { dx: 2.1, dy: 0.95, c: '#a3e635' }
-    ];
-    for (let idx = 0; idx < hexOffsets.length; idx++) {
-      const ho = hexOffsets[idx];
-      const hx = hexCenterBaseX + ho.dx * hexR * 1.15;
-      const hy = cy + ho.dy * hexR * 1.05;
-      setCourtStroke(ho.c, 1.15);
-      ctx.beginPath();
-      for (let k = 0; k < 6; k++) {
-        const ang = (k * Math.PI) / 3;
-        const vx = hx + Math.cos(ang) * hexR, vy = hy + Math.sin(ang) * hexR;
-        if (k === 0) ctx.moveTo(vx, vy); else ctx.lineTo(vx, vy);
-      }
-      ctx.closePath();
-      ctx.stroke();
-      ctx.save();
-      ctx.shadowBlur = 0;
-      ctx.fillStyle = resolveLineColor(ho.c);
-      ctx.font = `700 ${Math.max(11, hexR * 0.55)}px ${F_SPORT}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(`H${idx + 1}`, hx, hy);
-      ctx.restore();
-    }
-
-    const shuttleCX = cx + w * 0.20, shuttleW = w * 0.32, shuttleH = h * 0.34;
-    setCourtStroke('#f97316', 1.1);
-    for (const mult of [-0.5, 0, 0.5]) {
-      const sx = shuttleCX + mult * shuttleW;
-      ctx.beginPath(); ctx.moveTo(sx, cy - shuttleH * 0.5); ctx.lineTo(sx, cy + shuttleH * 0.5); ctx.stroke();
-    }
-    const dotR = Math.max(8, h * 0.022);
-    const dotPositions = [
-      { x: shuttleCX - shuttleW * 0.25, y: cy - shuttleH * 0.28 },
-      { x: shuttleCX - shuttleW * 0.25, y: cy + shuttleH * 0.28 },
-      { x: shuttleCX, y: cy },
-      { x: shuttleCX + shuttleW * 0.25, y: cy - shuttleH * 0.28 },
-      { x: shuttleCX + shuttleW * 0.25, y: cy + shuttleH * 0.28 }
-    ];
-    setCourtStroke('#f43f5e', 1.1);
-    for (const dp of dotPositions) { ctx.beginPath(); ctx.arc(dp.x, dp.y, dotR, 0, Math.PI * 2); ctx.fill(); }
-
-    drawDimensionBanner(rect, 'SPEED & AGILITY LADDERS • HEX RINGS • 5-10-5 SHUTTLE', SPORT_METADATA.agility.dims, '#2dd4bf');
-    ctx.restore();
-  }
-
-  // ---------- 13. BLANK ----------
-  function drawBlankCustomFloor() {
-    const rect = getCourtRect(94 / 50, 1.0);
-    ctx.save();
-    setCourtStroke('#38bdf8', 0.65, [8, 10]);
-    ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
-    drawCenterWatermark(rect.cx, rect.cy, rect.h * 0.14, 'CUSTOM FLOOR');
-    drawDimensionBanner(rect, 'BLANK CUSTOM FLOOR CANVAS', SPORT_METADATA.blank.dims, '#38bdf8');
     ctx.restore();
   }
 
@@ -1176,19 +477,11 @@ const GL = (function () {
   }
   function drawCourtRaw(key) {
     switch (key) {
-      case 'multi': drawMultiSportGymFloor(); break;
-      case 'track': drawRunningTrack('#f43f5e', 1.0, 6, true); break;
-      case 'hockey': drawHockeyRink(); break;
-      case 'soccer': drawSoccerPitch(); break;
-      case 'tennis': drawTennisCourt(); break;
-      case 'basketball': drawBasketballCourt('#f97316', 1.0, true); break;
-      case 'volleyball': drawVolleyballCourt('#22d3ee', 0.94, true); break;
-      case 'badminton': drawDualBadmintonCourts('#e879f9', false); break;
-      case 'hopscotch': drawHopscotchPlayground(); break;
-      case 'foursquare': drawFourSquareAndGaga(); break;
-      case 'dodgeball': drawDodgeballCourt(); break;
-      case 'agility': drawAgilityCircuit(); break;
-      case 'blank': drawBlankCustomFloor(); break;
+      case 'soccer': drawSoccer(); break;
+      case 'track': drawTrack(); break;
+      case 'tennis': drawTennis(); break;
+      case 'hopscotch': drawHopscotch(); break;
+      case 'blank': drawBlank(); break;
     }
   }
 
@@ -1365,10 +658,18 @@ const COURTS = ['kart', 'kartoval'].concat(GL.SPORT_KEYS);
 const COURT_NAMES = Object.assign({ kart: 'Kart Track (arch)', kartoval: 'Kart Track (oval)' },
   Object.fromEntries(GL.SPORT_KEYS.map(k => [k, GL.SPORT_METADATA[k].name])));
 const COURT_BOX = { // [aspect, scale multiplier] used to place pickups inside each court
-  multi: [94 / 50, 0.96], track: [1.95, 1], hockey: [200 / 85, 1], soccer: [2, 1], tennis: [78 / 36, 1],
-  basketball: [94 / 50, 1], volleyball: [2, 0.94], badminton: [94 / 50, 1], hopscotch: [1.95, 1],
-  foursquare: [1.95, 1], dodgeball: [2, 1], agility: [1.95, 1], blank: [94 / 50, 1]
+  soccer: [2, 1], track: [1.95, 1], tennis: [78 / 36, 1], hopscotch: [2, 0.7], blank: [94 / 50, 1]
 };
+const SHAPE_DEFAULT = () => ({ w: 100, h: 100, t: 100, x: 0, y: 0 });
+let SHAPES = (saved.shapes && typeof saved.shapes === 'object') ? saved.shapes : {};
+function curShape() {
+  if (!SHAPES[COURT]) SHAPES[COURT] = SHAPE_DEFAULT();
+  return SHAPES[COURT];
+}
+function applyShape() {
+  const s = curShape();
+  GS.shapeW = s.w; GS.shapeH = s.h; GS.shapeT = s.t; GS.shapeX = s.x; GS.shapeY = s.y;
+}
 
 let COURT = q.has('court') ? q.get('court').toLowerCase()
   : (q.has('track') ? ((q.get('track') || '').toLowerCase() === 'oval' ? 'kartoval' : 'kart') : (saved.court || 'kart'));
@@ -1392,9 +693,6 @@ let drawMode = false, spotMode = false;
   if (typeof s.courtScale === 'number') GS.courtScale = clamp(s.courtScale, 55, 115);
   const surf = q.has('surface') ? q.get('surface') : s.surfaceMode;
   if (['blackout', 'hardwood', 'floodlight', 'xray_invert'].includes(surf)) GS.surfaceMode = surf;
-  if (typeof s.showDimensions === 'boolean') GS.showDimensions = s.showDimensions;
-  if (typeof s.showWatermark === 'boolean') GS.showWatermark = s.showWatermark;
-  if (s.multiLayers && typeof s.multiLayers === 'object') GS.multiLayers = Object.assign(GS.multiLayers, s.multiLayers);
   if (['smart', 'straight', 'freehand'].includes(s.drawTool)) GS.drawTool = s.drawTool;
   if (typeof s.drawColor === 'string') GS.drawColor = s.drawColor;
   if (typeof s.drawDashed === 'boolean') GS.drawDashed = s.drawDashed;
@@ -1409,10 +707,9 @@ function saveSettings() {
       v: 3, sparkles: SPARKLES ? 1 : 0, mirror: MIRROR ? 1 : 0, flip: FLIP ? 1 : 0,
       sens: SENS, rot: ROT, camrot: CAMROT, gap: GAP, gapg: GAPG, zoom: CAMZOOM, camx: CAMX, camy: CAMY,
       zone: ZONE, pmode: PMODE, minArea: MINAREA, total: TOTAL, unit: UNIT, stretch: STRETCH ? 1 : 0,
-      court: COURT, lumen: LUMEN, pickn: PICKN, itemsize: ITEMSIZE, spots: SPOTS,
+      court: COURT, lumen: LUMEN, pickn: PICKN, itemsize: ITEMSIZE, spots: SPOTS, shapes: SHAPES,
       palette: GS.palette, lineWidth: GS.lineWidth, lineGlow: GS.lineGlow, courtScale: GS.courtScale,
-      surfaceMode: GS.surfaceMode, showDimensions: GS.showDimensions, showWatermark: GS.showWatermark,
-      multiLayers: GS.multiLayers, drawTool: GS.drawTool, drawColor: GS.drawColor, drawDashed: GS.drawDashed,
+      surfaceMode: GS.surfaceMode, drawTool: GS.drawTool, drawColor: GS.drawColor, drawDashed: GS.drawDashed,
       drawArrow: GS.drawArrow, angleSnap: GS.angleSnap, lines: GS.drawnLines
     }));
   } catch (e) {}
@@ -1448,12 +745,21 @@ function resize() {
   H = vh;
   offset = (UNIT - 1) * (vw + gapPx);
   GS.virtualW = W; GS.virtualH = H;
+  applyShape();
+
+  // Kart geometry. Width / height sliders reshape the arch in place (no zoom),
+  // the track-width slider changes only the thickness of the track.
+  const s = curShape();
+  const wm = s.w / 100, hm = s.h / 100;
+  const sx = W * s.x / 100, sy = H * s.y / 100;
   if (OVAL) {
-    geo = { cx: W / 2, cyc: H * 0.5, ry: H * 0.39, rx: W * 0.43, tw: H * 0.15 };
+    geo = { cx: W / 2 + sx, cyc: H * 0.5 + sy, ry: H * 0.39 * hm, rx: W * 0.43 * wm, tw: H * 0.15 * (s.t / 100) };
   } else {
-    const ry = H * 0.94;
-    geo = { cx: W / 2, cyc: H * 1.05, ry: ry, rx: ROUND ? ry : W * 0.44, tw: H * 0.15 };
+    const ryb = H * 0.94;
+    geo = { cx: W / 2 + sx, cyc: H * 1.05 + sy, ry: ryb * hm, rx: (ROUND ? ryb : W * 0.44) * wm, tw: H * 0.15 * (s.t / 100) };
   }
+  // Sport layouts keep a fixed pickup scale regardless of the shape sliders.
+  if (!isKart()) geo.tw = H * 0.15;
   buildTrack();
   buildItems();
 }
@@ -1471,7 +777,7 @@ function computeStretch() {
   stretchX = 1;
   if (!isKart() && TOTAL > 1 && STRETCH) {
     const b = COURT_BOX[COURT] || [94 / 50, 1];
-    const r = GL.getCourtRect(b[0], b[1]);
+    const r = GL.getCourtRect(b[0], b[1], true);
     stretchX = Math.max(1, (W * (GS.courtScale / 100) * b[1]) / r.w);
   }
   GL.setStretch(stretchX);
@@ -1482,16 +788,17 @@ function courtBox() {
   const r = GL.getCourtRect(b[0], b[1]);
   if (stretchX === 1) return r;
   const w = r.w * stretchX;
-  return { x: r.cx - w / 2, y: r.y, w, h: r.h, cx: r.cx, cy: r.cy };
+  const ccx = W / 2 + (r.cx - W / 2) * stretchX;
+  return { x: ccx - w / 2, y: r.y, w, h: r.h, cx: ccx, cy: r.cy };
 }
 
-/* The original kart-track drawing, unchanged apart from taking OVAL from the layout. */
+/* The original kart-track drawing, unchanged. */
 function drawKartTrack(t) {
   const { cx, cyc, rx, ry, tw } = geo;
   const cb = tw * 0.13;
   const path = (g, d) => {
     g.beginPath();
-    g.ellipse(cx, cyc, rx + d, ry + d, 0, OVAL ? 0 : Math.PI, 2 * Math.PI);
+    g.ellipse(cx, cyc, Math.max(1, rx + d), Math.max(1, ry + d), 0, OVAL ? 0 : Math.PI, 2 * Math.PI);
   };
   t.lineCap = 'butt';
 
@@ -1873,7 +1180,6 @@ function camHits(it, r) {
     }
   }
 
-  // Lowered threshold count slightly to make pickup collection much more responsive from afar
   return hits >= 2 ? hits : 0;
 }
 
@@ -2305,12 +1611,9 @@ function repaint() { buildTrack(); applyCanvasFilter(); saveSettings(); syncUI()
 function setCourt(key, notify = true) {
   if (!COURTS.includes(key)) return;
   COURT = key; OVAL = COURT === 'kartoval';
-  resize();            // geometry differs between arch and oval
+  resize();            // geometry differs between layouts
   saveSettings(); syncUI();
-  if (notify) {
-    const meta = GL.SPORT_METADATA[key];
-    toast(`Layout ${COURTS.indexOf(key) + 1}/${COURTS.length}: ${COURT_NAMES[key]}` + (meta ? ' • ' + meta.dims : ''), 3000);
-  }
+  if (notify) toast(`Layout ${COURTS.indexOf(key) + 1}/${COURTS.length}: ${COURT_NAMES[key]}`, 3000);
 }
 function stepCourt(d) { setCourt(COURTS[(COURTS.indexOf(COURT) + d + COURTS.length) % COURTS.length]); }
 
@@ -2377,13 +1680,20 @@ function syncUI() {
   const idx = COURTS.indexOf(COURT);
   const sel = $('pCourt');
   if (sel.value !== COURT) sel.value = COURT;
-  const meta = GL.SPORT_METADATA[COURT];
-  $('pDims').textContent = `${idx + 1}/${COURTS.length}` + (meta ? ' • ' + meta.dims : ' • Original kart track');
-  $('pMulti').style.display = COURT === 'multi' ? 'flex' : 'none';
-  $('lyBasketball').checked = GS.multiLayers.basketball;
-  $('lyVolleyball').checked = GS.multiLayers.volleyball;
-  $('lyBadminton').checked = GS.multiLayers.badminton;
-  $('lyTrackOuter').checked = GS.multiLayers.trackOuter;
+  $('pDims').textContent = `${idx + 1}/${COURTS.length}`;
+
+  // shape sliders (per layout)
+  const sh = curShape();
+  $('sShW').value = sh.w; $('vShW').textContent = sh.w + '%';
+  $('sShH').value = sh.h; $('vShH').textContent = sh.h + '%';
+  $('sShT').value = sh.t; $('vShT').textContent = sh.t + '%';
+  $('sShX').value = sh.x; $('vShX').textContent = (sh.x > 0 ? '+' : '') + sh.x + '%';
+  $('sShY').value = sh.y; $('vShY').textContent = (sh.y > 0 ? '+' : '') + sh.y + '%';
+  const tLabel = { kart: 'Track width', kartoval: 'Track width', track: 'Lane width', hopscotch: 'Box size' }[COURT];
+  $('rowShT').style.display = tLabel ? 'block' : 'none';
+  if (tLabel) $('lShT').textContent = tLabel;
+  $('lShW').textContent = isKart() ? 'Arch span (narrow ↔ wide)' : 'Width';
+  $('lShH').textContent = isKart() ? 'Arch height' : 'Height';
 
   $('pPalName').textContent = GL.PALETTE_NAMES[GS.palette];
   document.querySelectorAll('#pPalette button').forEach(b => b.classList.toggle('on', b.dataset.palette === GS.palette));
@@ -2394,8 +1704,6 @@ function syncUI() {
   $('sLumen').value = LUMEN; $('vLumen').textContent = LUMEN + '%';
 
   document.querySelectorAll('#pSurface button').forEach(b => b.classList.toggle('on', b.dataset.surface === GS.surfaceMode));
-  $('pDims2').innerHTML = `Labels: ${GS.showDimensions ? 'ON' : 'OFF'} <kbd>N</kbd>`;
-  $('pWM').textContent = `Centre text: ${GS.showWatermark ? 'ON' : 'OFF'}`;
 
   $('pDraw').textContent = `Draw mode: ${drawMode ? 'ON' : 'OFF'}`;
   $('pDraw').classList.toggle('on', drawMode);
@@ -2424,8 +1732,13 @@ function syncUI() {
   $('pNext').addEventListener('click', () => stepCourt(1));
   $('pClose').addEventListener('click', () => togglePanel(false));
 
-  [['lyBasketball', 'basketball'], ['lyVolleyball', 'volleyball'], ['lyBadminton', 'badminton'], ['lyTrackOuter', 'trackOuter']]
-    .forEach(([id, key]) => $(id).addEventListener('change', e => { GS.multiLayers[key] = e.target.checked; repaint(); }));
+  // per-layout shape sliders: reshape in place, no zoom of the whole projection
+  [['sShW', 'w'], ['sShH', 'h'], ['sShT', 't'], ['sShX', 'x'], ['sShY', 'y']].forEach(([id, key]) => {
+    const el = $(id);
+    el.addEventListener('input', () => { curShape()[key] = parseFloat(el.value); resize(); saveSettings(); syncUI(); });
+    el.addEventListener('change', () => el.blur());
+  });
+  $('pShapeReset').addEventListener('click', () => { SHAPES[COURT] = SHAPE_DEFAULT(); resize(); saveSettings(); syncUI(); toast('Shape reset for this layout'); });
 
   document.querySelectorAll('#pTotal button').forEach(b => b.addEventListener('click', () => setProjectors(+b.dataset.total, UNIT)));
   document.querySelectorAll('#pUnit button').forEach(b => b.addEventListener('click', () => setProjectors(TOTAL, +b.dataset.unit)));
@@ -2442,8 +1755,6 @@ function syncUI() {
   $('pPickAuto').addEventListener('click', () => { PICKN = null; buildItems(); saveSettings(); syncUI(); });
 
   document.querySelectorAll('#pSurface button').forEach(b => b.addEventListener('click', () => setSurface(b.dataset.surface)));
-  $('pDims2').addEventListener('click', () => { GS.showDimensions = !GS.showDimensions; repaint(); });
-  $('pWM').addEventListener('click', () => { GS.showWatermark = !GS.showWatermark; repaint(); });
 
   $('pDraw').addEventListener('click', () => toggleDraw());
   document.querySelectorAll('#pTools button').forEach(b => b.addEventListener('click', () => { GS.drawTool = b.dataset.drawtool; saveSettings(); syncUI(); }));
@@ -2461,9 +1772,8 @@ function syncUI() {
 
   $('pExport').addEventListener('click', () => {
     const data = JSON.stringify({
-      kind: 'kart-floor-layout', court: COURT, lines: GS.drawnLines, spots: SPOTS, palette: GS.palette,
-      lineWidth: GS.lineWidth, lineGlow: GS.lineGlow, courtScale: GS.courtScale, surfaceMode: GS.surfaceMode,
-      showDimensions: GS.showDimensions, showWatermark: GS.showWatermark, multiLayers: GS.multiLayers
+      kind: 'kart-floor-layout', court: COURT, lines: GS.drawnLines, spots: SPOTS, shapes: SHAPES, palette: GS.palette,
+      lineWidth: GS.lineWidth, lineGlow: GS.lineGlow, courtScale: GS.courtScale, surfaceMode: GS.surfaceMode
     });
     const done = () => toast('Layout copied. Paste it on the other projector PC.');
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(data).then(done, () => window.prompt('Copy this layout:', data));
@@ -2478,8 +1788,8 @@ function syncUI() {
       if (COURTS.includes(d.court)) { COURT = d.court; OVAL = COURT === 'kartoval'; }
       if (Array.isArray(d.lines)) GS.drawnLines = d.lines;
       if (Array.isArray(d.spots)) SPOTS = d.spots;
-      ['palette', 'lineWidth', 'lineGlow', 'courtScale', 'surfaceMode', 'showDimensions', 'showWatermark'].forEach(k => { if (d[k] !== undefined) GS[k] = d[k]; });
-      if (d.multiLayers) Object.assign(GS.multiLayers, d.multiLayers);
+      if (d.shapes && typeof d.shapes === 'object') SHAPES = d.shapes;
+      ['palette', 'lineWidth', 'lineGlow', 'courtScale', 'surfaceMode'].forEach(k => { if (d[k] !== undefined) GS[k] = d[k]; });
       resize(); applyCanvasFilter(); saveSettings(); syncUI();
       toast('Layout imported');
     } catch (err) { toast('That was not a valid layout', 3500); }
@@ -2554,7 +1864,6 @@ window.addEventListener('keydown', e => {
   else if (k === 'k') { if (e.shiftKey) { SPOTS = []; saveSettings(); buildItems(); syncUI(); toast('Your placed pickups were cleared'); } else toggleSpots(); }
   else if (k === 'b') cycleSurface();
   else if (k === 'e') cyclePalette();
-  else if (k === 'n') { GS.showDimensions = !GS.showDimensions; repaint(); toast('Court labels: ' + (GS.showDimensions ? 'on' : 'off')); }
   else if (e.key === '3') { setWidth(GS.lineWidth - 0.5); toast('Line width: ' + GS.lineWidth.toFixed(1) + ' px'); }
   else if (e.key === '4') { setWidth(GS.lineWidth + 0.5); toast('Line width: ' + GS.lineWidth.toFixed(1) + ' px'); }
   else if (e.key === '5') { setGlow(GS.lineGlow - 10); toast('Line glow: ' + GS.lineGlow + '%'); }
