@@ -59,7 +59,8 @@
   <b>Focus:</b> P mode (all / zone / one person) &nbsp;·&nbsp; Z draw zone &nbsp;·&nbsp; X clear zone &nbsp;·&nbsp; L re-lock
   &nbsp;·&nbsp; [ / ] min size<br>
   <b>Floor Studio:</b> Tab panel (shape sliders live here) &nbsp;·&nbsp; T / Shift+T layout &nbsp;·&nbsp; W draw &nbsp;·&nbsp; S straighten &nbsp;·&nbsp; U undo
-  &nbsp;·&nbsp; K place pickups &nbsp;·&nbsp; B surface &nbsp;·&nbsp; E colour &nbsp;·&nbsp; 3/4 width &nbsp;·&nbsp; 5/6 glow &nbsp;·&nbsp; 7/8 size</div>
+  &nbsp;·&nbsp; K place pickups &nbsp;·&nbsp; B surface &nbsp;·&nbsp; E colour &nbsp;·&nbsp; 3/4 width &nbsp;·&nbsp; 5/6 glow &nbsp;·&nbsp; 7/8 size<br>
+  <b>Layout zoom:</b> mouse wheel &nbsp;·&nbsp; ; zoom out &nbsp;·&nbsp; ' zoom in &nbsp;·&nbsp; <b>Track lanes:</b> N (1 / 2 / 3)</div>
 
 <!-- ===================== FLOOR STUDIO PANEL ===================== -->
 <aside id="panel">
@@ -72,8 +73,18 @@
   </section>
 
   <section>
-    <h4>Shape (this layout only)</h4>
-    <div class="small">Stretch or squeeze the layout to match the lines on the floor. Nothing zooms, and the rest of the projection stays put.</div>
+    <h4>Shape &amp; position (this layout only)</h4>
+    <div class="small">Zoom, stretch or move the layout to line it up with things on the floor. The rest of the projection stays put. Mouse wheel also zooms.</div>
+
+    <div id="rowLanes">
+      <label>Number of lanes <kbd>N</kbd><b id="vLanes"></b></label>
+      <div class="grid3" id="pLanes">
+        <button data-lanes="1">1 big</button><button data-lanes="2">2 lanes</button><button data-lanes="3">3 lanes</button>
+      </div>
+    </div>
+
+    <label>Zoom (whole layout) <kbd>;</kbd><kbd>'</kbd><b id="vShZ"></b></label>
+    <input type="range" id="sShZ" min="30" max="250" step="1">
     <label><span id="lShW">Width</span><b id="vShW"></b></label>
     <input type="range" id="sShW" min="40" max="140" step="1">
     <label><span id="lShH">Height</span><b id="vShH"></b></label>
@@ -82,10 +93,10 @@
       <label><span id="lShT">Track width</span><b id="vShT"></b></label>
       <input type="range" id="sShT" min="30" max="220" step="1">
     </div>
-    <label>Shift left / right<b id="vShX"></b></label>
-    <input type="range" id="sShX" min="-25" max="25" step="0.5">
-    <label>Shift up / down<b id="vShY"></b></label>
-    <input type="range" id="sShY" min="-25" max="25" step="0.5">
+    <label>Move left / right<b id="vShX"></b></label>
+    <input type="range" id="sShX" min="-50" max="50" step="0.5">
+    <label>Move up / down<b id="vShY"></b></label>
+    <input type="range" id="sShY" min="-50" max="50" step="0.5">
     <div class="row"><button id="pShapeReset" style="flex:1">Reset shape</button></div>
   </section>
 
@@ -108,7 +119,7 @@
     <input type="range" id="sWidth" min="1.5" max="18" step="0.5">
     <label>Line glow <kbd>5</kbd><kbd>6</kbd><b id="vGlow"></b></label>
     <input type="range" id="sGlow" min="0" max="100" step="5">
-    <label>Court zoom / margin (sport layouts) <kbd>7</kbd><kbd>8</kbd><b id="vScale"></b></label>
+    <label>Court margin (sport layouts, shared) <kbd>7</kbd><kbd>8</kbd><b id="vScale"></b></label>
     <input type="range" id="sScale" min="55" max="115" step="1">
     <label>Projector brightness boost<b id="vLumen"></b></label>
     <input type="range" id="sLumen" min="100" max="250" step="5">
@@ -252,8 +263,9 @@ function hsl(h, l, a) {
 /* =====================================================================
    FLOOR STUDIO ENGINE
    Sport layouts are deliberately minimal: lines only, no text.
-   Each layout is sized from independent width / height (shapeW / shapeH),
-   so you can squeeze or widen it to match floor markings without zooming.
+   Each layout is sized from independent width / height (shapeW / shapeH)
+   plus a uniform zoom (shapeZ), so you can squeeze, widen or zoom it to
+   match floor markings without touching the rest of the projection.
    World space = the kart app's W x H (both projectors + the gap).
    ===================================================================== */
 const GL = (function () {
@@ -261,7 +273,7 @@ const GL = (function () {
 
   const SPORT_METADATA = {
     soccer:    { name: 'Soccer Field (minimal)' },
-    track:     { name: '3-Lane Running Track' },
+    track:     { name: 'Running Track (1-3 lanes)' },
     tennis:    { name: 'Tennis Court' },
     hopscotch: { name: 'Hopscotch (1-1-2-1)' },
     blank:     { name: 'Blank Border' }
@@ -282,7 +294,8 @@ const GL = (function () {
     courtScale: 90,
     surfaceMode: 'blackout',
     // per-layout shape (percent), filled in by applyShape()
-    shapeW: 100, shapeH: 100, shapeT: 100, shapeX: 0, shapeY: 0,
+    shapeW: 100, shapeH: 100, shapeT: 100, shapeX: 0, shapeY: 0, shapeZ: 100,
+    lanes: 3,
     drawTool: 'smart',
     drawColor: '#facc15',
     drawDashed: false,
@@ -352,7 +365,7 @@ const GL = (function () {
     ctx.restore();
   }
 
-  // Base rect from the court-zoom slider, then independent width / height / shift.
+  // Base rect from the court-margin slider, then independent width / height, uniform zoom and shift.
   // raw = true ignores the per-layout shape (used for the multi-projector stretch maths).
   function getCourtRect(aspectRatio, scaleMultiplier = 1.0, raw = false) {
     const scale = (state.courtScale / 100) * scaleMultiplier;
@@ -361,7 +374,11 @@ const GL = (function () {
     let w = maxW;
     let h = w / aspectRatio;
     if (h > maxH) { h = maxH; w = h * aspectRatio; }
-    if (!raw) { w *= state.shapeW / 100; h *= state.shapeH / 100; }
+    if (!raw) {
+      const z = state.shapeZ / 100;
+      w *= (state.shapeW / 100) * z;
+      h *= (state.shapeH / 100) * z;
+    }
     const cx = state.virtualW * 0.5 + (raw ? 0 : state.virtualW * state.shapeX / 100);
     const cy = state.virtualH * 0.5 + (raw ? 0 : state.virtualH * state.shapeY / 100);
     return { x: cx - w * 0.5, y: cy - h * 0.5, w, h, cx, cy };
@@ -381,13 +398,15 @@ const GL = (function () {
     ctx.restore();
   }
 
-  // ---------- 3-LANE RUNNING TRACK (just the lane lines) ----------
+  // ---------- RUNNING TRACK (1, 2 or 3 lanes; just the lane lines) ----------
+  // The track-width slider controls the width of the whole band, so one big lane
+  // is as wide as the full 3-lane track, and 2 lanes are each a bit wider.
   function drawTrack() {
-    const lanes = 3;
+    const lanes = clamp(Math.round(state.lanes || 3), 1, 3);
     const { w, h, cx, cy } = getCourtRect(1.95, 1.0);
     const outerR = h * 0.5;
     const straightHalf = Math.max(20, (w - h) * 0.5);
-    const laneWidth = Math.min(outerR / lanes * 0.98, outerR * 0.14 * (state.shapeT / 100));
+    const laneWidth = Math.min(outerR / lanes * 0.98, (outerR * 0.42 / lanes) * (state.shapeT / 100));
     ctx.save();
     for (let i = 0; i <= lanes; i++) {
       const r = outerR - i * laneWidth;
@@ -660,15 +679,19 @@ const COURT_NAMES = Object.assign({ kart: 'Kart Track (arch)', kartoval: 'Kart T
 const COURT_BOX = { // [aspect, scale multiplier] used to place pickups inside each court
   soccer: [2, 1], track: [1.95, 1], tennis: [78 / 36, 1], hopscotch: [2, 0.7], blank: [94 / 50, 1]
 };
-const SHAPE_DEFAULT = () => ({ w: 100, h: 100, t: 100, x: 0, y: 0 });
+// w/h = stretch, t = track/lane/box width, x/y = move (% of floor), z = zoom (whole layout), n = lane count (running track)
+const SHAPE_DEFAULT = () => ({ w: 100, h: 100, t: 100, x: 0, y: 0, z: 100, n: 3 });
 let SHAPES = (saved.shapes && typeof saved.shapes === 'object') ? saved.shapes : {};
 function curShape() {
   if (!SHAPES[COURT]) SHAPES[COURT] = SHAPE_DEFAULT();
-  return SHAPES[COURT];
+  const s = SHAPES[COURT], d = SHAPE_DEFAULT();
+  for (const k in d) if (typeof s[k] !== 'number' || isNaN(s[k])) s[k] = d[k];   // older saves lack zoom / lanes
+  return s;
 }
 function applyShape() {
   const s = curShape();
-  GS.shapeW = s.w; GS.shapeH = s.h; GS.shapeT = s.t; GS.shapeX = s.x; GS.shapeY = s.y;
+  GS.shapeW = s.w; GS.shapeH = s.h; GS.shapeT = s.t; GS.shapeX = s.x; GS.shapeY = s.y; GS.shapeZ = s.z;
+  GS.lanes = clamp(Math.round(s.n), 1, 3);
 }
 
 let COURT = q.has('court') ? q.get('court').toLowerCase()
@@ -747,16 +770,19 @@ function resize() {
   GS.virtualW = W; GS.virtualH = H;
   applyShape();
 
-  // Kart geometry. Width / height sliders reshape the arch in place (no zoom),
-  // the track-width slider changes only the thickness of the track.
+  // Kart geometry. Width / height sliders reshape the arch in place, the track-width
+  // slider changes only the thickness of the track, and zoom scales the whole thing
+  // (track thickness included) around its visible centre.
   const s = curShape();
-  const wm = s.w / 100, hm = s.h / 100;
+  const wm = s.w / 100, hm = s.h / 100, z = s.z / 100;
   const sx = W * s.x / 100, sy = H * s.y / 100;
   if (OVAL) {
-    geo = { cx: W / 2 + sx, cyc: H * 0.5 + sy, ry: H * 0.39 * hm, rx: W * 0.43 * wm, tw: H * 0.15 * (s.t / 100) };
+    geo = { cx: W / 2 + sx, cyc: H * 0.5 + sy, ry: H * 0.39 * hm * z, rx: W * 0.43 * wm * z, tw: H * 0.15 * (s.t / 100) * z };
   } else {
     const ryb = H * 0.94;
-    geo = { cx: W / 2 + sx, cyc: H * 1.05 + sy, ry: ryb * hm, rx: (ROUND ? ryb : W * 0.44) * wm, tw: H * 0.15 * (s.t / 100) };
+    const ry0 = ryb * hm, rx0 = (ROUND ? ryb : W * 0.44) * wm, cyc0 = H * 1.05 + sy;
+    const visC = cyc0 - ry0 / 2;               // visible middle of the arch
+    geo = { cx: W / 2 + sx, cyc: visC + ry0 * z / 2, ry: ry0 * z, rx: rx0 * z, tw: H * 0.15 * (s.t / 100) * z };
   }
   // Sport layouts keep a fixed pickup scale regardless of the shape sliders.
   if (!isKart()) geo.tw = H * 0.15;
@@ -1326,6 +1352,13 @@ window.addEventListener('pointerup', e => {
 window.addEventListener('pointercancel', e => { if (drawing) finishStroke(e); });
 window.addEventListener('dblclick', e => { if (!inPanel(e) && !drawMode && !spotMode && !zoneEdit) togglePanel(); });
 
+// Mouse wheel zooms the current layout (kart track or sport layout). Scrolling inside the panel is left alone.
+window.addEventListener('wheel', e => {
+  if (inPanel(e)) return;
+  e.preventDefault();
+  nudgeZoom(e.deltaY < 0 ? 2 : -2);
+}, { passive: false });
+
 function glow(x, y, r, h, a) {
   const g = ctx.createRadialGradient(x, y, 0, x, y, r);
   g.addColorStop(0, hsl(h, 60, a));
@@ -1398,7 +1431,7 @@ function drawCalibration() {
   ctx.strokeStyle = '#00ffd0'; ctx.lineWidth = 6;
   ctx.strokeRect(3, 3, vw - 6, vh - 6);
   ctx.fillStyle = '#00ffd0';
-  ctx.fillText(`PROJ ${UNIT}/${TOTAL} ${COURT} ${vw}x${vh}  camera:${camOK ? 'on' : 'off'}  mirror:${MIRROR ? 1 : 0} flip:${FLIP ? 1 : 0} rot:${ROT * 90} camrot:${CAMROT * 90} gap:${curGap().toFixed(2)} zoom:${CAMZOOM.toFixed(2)} camx:${CAMX.toFixed(2)} camy:${CAMY.toFixed(2)} sens:${SENS.toFixed(1)}`, 14, vh - 14);
+  ctx.fillText(`PROJ ${UNIT}/${TOTAL} ${COURT} ${vw}x${vh}  camera:${camOK ? 'on' : 'off'}  mirror:${MIRROR ? 1 : 0} flip:${FLIP ? 1 : 0} rot:${ROT * 90} camrot:${CAMROT * 90} gap:${curGap().toFixed(2)} zoom:${CAMZOOM.toFixed(2)} camx:${CAMX.toFixed(2)} camy:${CAMY.toFixed(2)} sens:${SENS.toFixed(1)} layoutzoom:${curShape().z}%`, 14, vh - 14);
   ctx.restore();
 }
 
@@ -1617,6 +1650,24 @@ function setCourt(key, notify = true) {
 }
 function stepCourt(d) { setCourt(COURTS[(COURTS.indexOf(COURT) + d + COURTS.length) % COURTS.length]); }
 
+// Zoom the whole current layout (kart or sport). Percent steps, 30%..250%.
+function setLayoutZoom(v, notify = true) {
+  const s = curShape();
+  s.z = clamp(Math.round(v * 10) / 10, 30, 250);
+  resize(); saveSettings(); syncUI();
+  if (notify) toast('Layout zoom: ' + s.z + '%', 1400);
+}
+function nudgeZoom(d) { setLayoutZoom(curShape().z + d); }
+
+// Running track: 1, 2 or 3 lanes.
+function setLanes(n) {
+  if (COURT !== 'track') { toast('Lane count is for the Running Track layout (press T to switch)', 3200); return; }
+  curShape().n = clamp(Math.round(n), 1, 3);
+  resize(); saveSettings(); syncUI();
+  const m = curShape().n;
+  toast(m === 1 ? 'Track: 1 big lane' : `Track: ${m} lanes`, 1800);
+}
+
 function setPalette(p) { GS.palette = p; repaint(); toast('Line colour: ' + GL.PALETTE_NAMES[p]); }
 function cyclePalette() {
   const o = ['official', 'white', 'yellow', 'cyan', 'green', 'orange'];
@@ -1684,16 +1735,22 @@ function syncUI() {
 
   // shape sliders (per layout)
   const sh = curShape();
+  $('sShZ').value = sh.z; $('vShZ').textContent = sh.z + '%';
   $('sShW').value = sh.w; $('vShW').textContent = sh.w + '%';
   $('sShH').value = sh.h; $('vShH').textContent = sh.h + '%';
   $('sShT').value = sh.t; $('vShT').textContent = sh.t + '%';
   $('sShX').value = sh.x; $('vShX').textContent = (sh.x > 0 ? '+' : '') + sh.x + '%';
   $('sShY').value = sh.y; $('vShY').textContent = (sh.y > 0 ? '+' : '') + sh.y + '%';
-  const tLabel = { kart: 'Track width', kartoval: 'Track width', track: 'Lane width', hopscotch: 'Box size' }[COURT];
+  const tLabel = { kart: 'Track width', kartoval: 'Track width', track: 'Track width (all lanes together)', hopscotch: 'Box size' }[COURT];
   $('rowShT').style.display = tLabel ? 'block' : 'none';
   if (tLabel) $('lShT').textContent = tLabel;
   $('lShW').textContent = isKart() ? 'Arch span (narrow ↔ wide)' : 'Width';
   $('lShH').textContent = isKart() ? 'Arch height' : 'Height';
+
+  // lane count (running track only)
+  $('rowLanes').style.display = COURT === 'track' ? 'block' : 'none';
+  $('vLanes').textContent = ' ' + sh.n;
+  document.querySelectorAll('#pLanes button').forEach(b => b.classList.toggle('on', +b.dataset.lanes === sh.n));
 
   $('pPalName').textContent = GL.PALETTE_NAMES[GS.palette];
   document.querySelectorAll('#pPalette button').forEach(b => b.classList.toggle('on', b.dataset.palette === GS.palette));
@@ -1732,12 +1789,13 @@ function syncUI() {
   $('pNext').addEventListener('click', () => stepCourt(1));
   $('pClose').addEventListener('click', () => togglePanel(false));
 
-  // per-layout shape sliders: reshape in place, no zoom of the whole projection
-  [['sShW', 'w'], ['sShH', 'h'], ['sShT', 't'], ['sShX', 'x'], ['sShY', 'y']].forEach(([id, key]) => {
+  // per-layout shape sliders: zoom / reshape / move in place, nothing else on the floor changes
+  [['sShZ', 'z'], ['sShW', 'w'], ['sShH', 'h'], ['sShT', 't'], ['sShX', 'x'], ['sShY', 'y']].forEach(([id, key]) => {
     const el = $(id);
     el.addEventListener('input', () => { curShape()[key] = parseFloat(el.value); resize(); saveSettings(); syncUI(); });
     el.addEventListener('change', () => el.blur());
   });
+  document.querySelectorAll('#pLanes button').forEach(b => b.addEventListener('click', () => setLanes(+b.dataset.lanes)));
   $('pShapeReset').addEventListener('click', () => { SHAPES[COURT] = SHAPE_DEFAULT(); resize(); saveSettings(); syncUI(); toast('Shape reset for this layout'); });
 
   document.querySelectorAll('#pTotal button').forEach(b => b.addEventListener('click', () => setProjectors(+b.dataset.total, UNIT)));
@@ -1858,6 +1916,9 @@ window.addEventListener('keydown', e => {
   }
   // ---- Floor Studio keys ----
   else if (k === 't') stepCourt(e.shiftKey ? -1 : 1);
+  else if (k === 'n') { if (COURT === 'track') setLanes(curShape().n % 3 + 1); else toast('Lane count is for the Running Track layout (press T to switch)', 3200); }
+  else if (e.key === ';') nudgeZoom(-2);
+  else if (e.key === "'") nudgeZoom(2);
   else if (k === 'w') toggleDraw();
   else if (k === 's') straightenLines();
   else if (k === 'u') undoLine();
@@ -1868,8 +1929,8 @@ window.addEventListener('keydown', e => {
   else if (e.key === '4') { setWidth(GS.lineWidth + 0.5); toast('Line width: ' + GS.lineWidth.toFixed(1) + ' px'); }
   else if (e.key === '5') { setGlow(GS.lineGlow - 10); toast('Line glow: ' + GS.lineGlow + '%'); }
   else if (e.key === '6') { setGlow(GS.lineGlow + 10); toast('Line glow: ' + GS.lineGlow + '%'); }
-  else if (e.key === '7') { setScale(GS.courtScale - 3); toast('Court zoom: ' + GS.courtScale + '%'); }
-  else if (e.key === '8') { setScale(GS.courtScale + 3); toast('Court zoom: ' + GS.courtScale + '%'); }
+  else if (e.key === '7') { setScale(GS.courtScale - 3); toast('Court margin: ' + GS.courtScale + '%'); }
+  else if (e.key === '8') { setScale(GS.courtScale + 3); toast('Court margin: ' + GS.courtScale + '%'); }
   else if (e.key === 'Escape') { if (drawMode) toggleDraw(false); else if (spotMode) toggleSpots(false); else togglePanel(false); }
   // ---- original kart keys ----
   else if (k === 'm') { MIRROR = !MIRROR; havePrev = false; saveSettings(); toast('Mirror camera: ' + (MIRROR ? 'on' : 'off')); }
