@@ -60,7 +60,8 @@
   &nbsp;·&nbsp; [ / ] min size<br>
   <b>Floor Studio:</b> Tab panel (shape sliders live here) &nbsp;·&nbsp; T / Shift+T layout &nbsp;·&nbsp; W draw &nbsp;·&nbsp; S straighten &nbsp;·&nbsp; U undo
   &nbsp;·&nbsp; K place pickups &nbsp;·&nbsp; B surface &nbsp;·&nbsp; E colour &nbsp;·&nbsp; 3/4 width &nbsp;·&nbsp; 5/6 glow &nbsp;·&nbsp; 7/8 size<br>
-  <b>Layout zoom:</b> mouse wheel &nbsp;·&nbsp; ; zoom out &nbsp;·&nbsp; ' zoom in &nbsp;·&nbsp; <b>Track lanes:</b> N (1 / 2 / 3)</div>
+  <b>Layout zoom:</b> mouse wheel &nbsp;·&nbsp; ; zoom out &nbsp;·&nbsp; ' zoom in &nbsp;·&nbsp; <b>Track lanes:</b> N (1 / 2 / 3)
+  &nbsp;·&nbsp; <b>Tilt:</b> { / } left-right &nbsp;·&nbsp; &lt; / &gt; up-down (1&deg; steps)</div>
 
 <!-- ===================== FLOOR STUDIO PANEL ===================== -->
 <aside id="panel">
@@ -74,7 +75,7 @@
 
   <section>
     <h4>Shape &amp; position (this layout only)</h4>
-    <div class="small">Zoom, stretch or move the layout to line it up with things on the floor. The rest of the projection stays put. Mouse wheel also zooms.</div>
+    <div class="small">Zoom, stretch, tilt or move the layout to line it up with things on the floor. The rest of the projection stays put. Mouse wheel also zooms.</div>
 
     <div id="rowLanes">
       <label>Number of lanes <kbd>N</kbd><b id="vLanes"></b></label>
@@ -97,7 +98,15 @@
     <input type="range" id="sShX" min="-50" max="50" step="0.5">
     <label>Move up / down<b id="vShY"></b></label>
     <input type="range" id="sShY" min="-50" max="50" step="0.5">
-    <div class="row"><button id="pShapeReset" style="flex:1">Reset shape</button></div>
+
+    <label>Tilt left / right <kbd>{</kbd><kbd>}</kbd><b id="vTy"></b></label>
+    <input type="range" id="sTy" min="-60" max="60" step="0.5" style="margin-bottom:2px">
+    <div class="small">&minus; shrinks the left side, + shrinks the right side. Use it to cancel a projector that throws wider on one side.</div>
+    <label>Tilt up / down <kbd>&lt;</kbd><kbd>&gt;</kbd><b id="vTp"></b></label>
+    <input type="range" id="sTp" min="-60" max="60" step="0.5" style="margin-bottom:2px">
+    <div class="small">&minus; shrinks the top, + shrinks the bottom.</div>
+
+    <div class="row"><button id="pShapeReset" style="flex:1">Reset shape</button><button id="pTiltReset" style="flex:1">Reset tilt only</button></div>
   </section>
 
   <section>
@@ -193,7 +202,7 @@
   <section>
     <h4>Layout data</h4>
     <div class="row"><button id="pExport" style="flex:1">Copy layout</button><button id="pImport" style="flex:1">Paste layout</button></div>
-    <div class="small">Each projector PC keeps its own saved settings. Use copy / paste to move drawn lines, shapes and pickup spots between PCs.</div>
+    <div class="small">Each projector PC keeps its own saved settings. Use copy / paste to move drawn lines, shapes, tilt and pickup spots between PCs.</div>
   </section>
 </aside>
 
@@ -680,18 +689,118 @@ const COURT_BOX = { // [aspect, scale multiplier] used to place pickups inside e
   soccer: [2, 1], track: [1.95, 1], tennis: [78 / 36, 1], hopscotch: [2, 0.7], blank: [94 / 50, 1]
 };
 // w/h = stretch, t = track/lane/box width, x/y = move (% of floor), z = zoom (whole layout), n = lane count (running track)
-const SHAPE_DEFAULT = () => ({ w: 100, h: 100, t: 100, x: 0, y: 0, z: 100, n: 3 });
+// ty = tilt left/right (degrees), tp = tilt up/down (degrees)
+const SHAPE_DEFAULT = () => ({ w: 100, h: 100, t: 100, x: 0, y: 0, z: 100, n: 3, ty: 0, tp: 0 });
 let SHAPES = (saved.shapes && typeof saved.shapes === 'object') ? saved.shapes : {};
 function curShape() {
   if (!SHAPES[COURT]) SHAPES[COURT] = SHAPE_DEFAULT();
   const s = SHAPES[COURT], d = SHAPE_DEFAULT();
-  for (const k in d) if (typeof s[k] !== 'number' || isNaN(s[k])) s[k] = d[k];   // older saves lack zoom / lanes
+  for (const k in d) if (typeof s[k] !== 'number' || isNaN(s[k])) s[k] = d[k];   // older saves lack zoom / lanes / tilt
   return s;
 }
 function applyShape() {
   const s = curShape();
   GS.shapeW = s.w; GS.shapeH = s.h; GS.shapeT = s.t; GS.shapeX = s.x; GS.shapeY = s.y; GS.shapeZ = s.z;
   GS.lanes = clamp(Math.round(s.n), 1, 3);
+}
+
+/* =====================================================================
+   TILT (keystone / perspective) for the current layout.
+   A tilted layout is drawn flat first, then warped with a simple perspective
+   so one side shrinks. Pickups, sparkles and the draw / place tools all use the
+   same maths, so they stay lined up with the tilted lines.
+   yaw (left/right): - shrinks the left side, + shrinks the right side.
+   pitch (up/down):  - shrinks the top,       + shrinks the bottom.
+   Pivot = centre of the layout, so tilting does not shove it around.
+   ===================================================================== */
+const TILT = { yaw: 0, pitch: 0, px: 0, py: 0, f: 1 };
+const tiltOn = () => TILT.yaw !== 0 || TILT.pitch !== 0;
+const RAD = Math.PI / 180;
+
+function tiltPt(x, y) {
+  if (!tiltOn()) return { x, y };
+  const f = TILT.f;
+  let u = x - TILT.px, v = y - TILT.py;
+  if (TILT.yaw) {
+    const a = TILT.yaw * RAD, s = f / (f + u * Math.sin(a));
+    u = u * Math.cos(a) * s; v = v * s;
+  }
+  if (TILT.pitch) {
+    const a = TILT.pitch * RAD, s = f / (f + v * Math.sin(a));
+    v = v * Math.cos(a) * s; u = u * s;
+  }
+  return { x: TILT.px + u, y: TILT.py + v };
+}
+
+function untiltPt(x, y) {
+  if (!tiltOn()) return { x, y };
+  const f = TILT.f;
+  let u = x - TILT.px, v = y - TILT.py;
+  if (TILT.pitch) {
+    const a = TILT.pitch * RAD, sn = Math.sin(a), cs = Math.cos(a);
+    const v0 = v * f / Math.max(f * 0.05, f * cs - v * sn);
+    const s = f / (f + v0 * sn);
+    u = u / s; v = v0;
+  }
+  if (TILT.yaw) {
+    const a = TILT.yaw * RAD, sn = Math.sin(a), cs = Math.cos(a);
+    const u0 = u * f / Math.max(f * 0.05, f * cs - u * sn);
+    const s = f / (f + u0 * sn);
+    v = v / s; u = u0;
+  }
+  return { x: TILT.px + u, y: TILT.py + v };
+}
+
+// Warp passes. `src` is a world-sized canvas (W x H). `dst` is a 2D context; the
+// destination x coordinate is world x minus dOff (dOff = this projector's offset).
+function warpYaw(src, dst, dOff) {
+  // Inverse mapping: every destination column is exactly 1px wide on a whole pixel,
+  // so there are no gaps, overlaps or faded edges (that was the striping).
+  const a = TILT.yaw * RAD, sn = Math.sin(a), cs = Math.cos(a), f = TILT.f, px = TILT.px, py = TILT.py;
+  const dw = dst.canvas.width;
+  dst.save();
+  dst.setTransform(1, 0, 0, 1, 0, 0);
+  dst.imageSmoothingEnabled = true;
+  dst.imageSmoothingQuality = 'high';
+  const toSrc = xd => { const u1 = xd - px; return px + u1 * f / Math.max(f * 0.05, f * cs - u1 * sn); };
+  let sPrev = toSrc(dOff);
+  for (let xd = 0; xd < dw; xd++) {
+    const sNext = toSrc(dOff + xd + 1);
+    const s0 = Math.min(sPrev, sNext), s1 = Math.max(sPrev, sNext);
+    const mid = (sPrev + sNext) / 2;
+    sPrev = sNext;
+    const c0 = Math.max(0, s0), c1 = Math.min(W, s1);
+    if (c1 - c0 < 0.01) continue;
+    const s = f / (f + (mid - px) * sn);
+    dst.drawImage(src, c0, 0, c1 - c0, H, xd, py - py * s, 1, H * s);
+  }
+  dst.restore();
+}
+
+function warpPitch(src, dst, dOff) {
+  const a = TILT.pitch * RAD, sn = Math.sin(a), cs = Math.cos(a), f = TILT.f, px = TILT.px, py = TILT.py;
+  const dw = dst.canvas.width, dh = dst.canvas.height;
+  dst.save();
+  dst.setTransform(1, 0, 0, 1, 0, 0);
+  dst.imageSmoothingEnabled = true;
+  dst.imageSmoothingQuality = 'high';
+  const toSrc = yd => { const v1 = yd - py; return py + v1 * f / Math.max(f * 0.05, f * cs - v1 * sn); };
+  let sPrev = toSrc(0);
+  for (let yd = 0; yd < dh; yd++) {
+    const sNext = toSrc(yd + 1);
+    const s0 = Math.min(sPrev, sNext), s1 = Math.max(sPrev, sNext);
+    const mid = (sPrev + sNext) / 2;
+    sPrev = sNext;
+    const c0 = Math.max(0, s0), c1 = Math.min(H, s1);
+    if (c1 - c0 < 0.01) continue;
+    const s = f / (f + (mid - py) * sn);
+    // part of this row that lands on this projector
+    const x0 = Math.max(0, px + (dOff - px) / s);
+    const x1 = Math.min(W, px + (dOff + dw - px) / s);
+    if (x1 - x0 < 0.5) continue;
+    dst.drawImage(src, x0, c0, x1 - x0, c1 - c0, px + (x0 - px) * s - dOff, yd, (x1 - x0) * s, 1);
+  }
+  dst.restore();
 }
 
 let COURT = q.has('court') ? q.get('court').toLowerCase()
@@ -786,6 +895,14 @@ function resize() {
   }
   // Sport layouts keep a fixed pickup scale regardless of the shape sliders.
   if (!isKart()) geo.tw = H * 0.15;
+
+  // Tilt: pivot is the visible centre of the layout.
+  TILT.yaw = clamp(s.ty, -60, 60);
+  TILT.pitch = clamp(s.tp, -60, 60);
+  TILT.f = Math.max(W, H) * 1.5;
+  if (isKart()) { TILT.px = geo.cx; TILT.py = OVAL ? geo.cyc : geo.cyc - geo.ry / 2; }
+  else { TILT.px = W / 2 + sx; TILT.py = H / 2 + sy; }
+
   buildTrack();
   buildItems();
 }
@@ -911,14 +1028,39 @@ function buildTrack() {
   trackLayer = document.createElement('canvas');
   trackLayer.width = vw; trackLayer.height = vh;
   const t = trackLayer.getContext('2d');
-  t.translate(-offset, 0);
   const { tw } = geo;
 
-  // 1. floor surface, 2. kart track or sport layout, 3. user-drawn lines
+  // 1. floor surface (never tilted)
+  t.save();
+  t.translate(-offset, 0);
   GL.withCtx(t, () => GL.drawFloorSurface(W, H, 0, W));
-  if (isKart()) drawKartTrack(t);
-  else GL.withCtx(t, () => GL.drawCourt(COURT));
-  GL.withCtx(t, () => GL.drawUserLines());
+  t.restore();
+
+  // 2. kart track or sport layout, 3. user-drawn lines (tilted together as one picture)
+  const drawLayout = g => {
+    if (isKart()) drawKartTrack(g); else GL.withCtx(g, () => GL.drawCourt(COURT));
+    GL.withCtx(g, () => GL.drawUserLines());
+  };
+  const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
+
+  if (!tiltOn()) {
+    t.save();
+    t.translate(-offset, 0);
+    drawLayout(t);
+    t.restore();
+  } else {
+    const A = mk();
+    drawLayout(A.getContext('2d'));
+    if (TILT.yaw && TILT.pitch) {
+      const B = mk();
+      warpYaw(A, B.getContext('2d'), 0);
+      warpPitch(B, t, offset);
+    } else if (TILT.yaw) {
+      warpYaw(A, t, offset);
+    } else {
+      warpPitch(A, t, offset);
+    }
+  }
 
   // ambient sparkles
   const rnd = mulberry32(21);
@@ -928,7 +1070,7 @@ function buildTrack() {
       const a = OVAL ? rnd() * 2 * Math.PI : Math.PI + rnd() * Math.PI;
       const o = (rnd() - 0.5) * tw * 0.8;
       const ph = rnd() * 6.28, sz = 1.2 + rnd() * 2.4;
-      const p = trackPt(a, o);
+      const p = tiltPt(trackPt(a, o).x, trackPt(a, o).y);
       const x = p.x - offset;
       if (x >= -5 && x <= vw + 5) ambient.push({ x, y: p.y, ph, sz });
     }
@@ -937,8 +1079,9 @@ function buildTrack() {
     for (let i = 0; i < 70; i++) {
       const px = c.x + rnd() * c.w, py = c.y + rnd() * c.h;
       const ph = rnd() * 6.28, sz = 1.2 + rnd() * 2.4;
-      const x = px - offset;
-      if (x >= -5 && x <= vw + 5) ambient.push({ x, y: py, ph, sz });
+      const p = tiltPt(px, py);
+      const x = p.x - offset;
+      if (x >= -5 && x <= vw + 5) ambient.push({ x, y: p.y, ph, sz });
     }
   }
 }
@@ -955,7 +1098,8 @@ function buildItems() {
       const a = OVAL ? (i + 0.5) / N * 2 * Math.PI : Math.PI + (i + 0.5) / N * Math.PI;
       const o = (rnd() - 0.5) * tw * 0.45;
       const phase = rnd() * 6.28;
-      const p = trackPt(a, o);
+      const raw = trackPt(a, o);
+      const p = tiltPt(raw.x, raw.y);
       const lx = p.x - offset;
       if (!inView(lx)) continue;
       items.push({ x: lx, y: p.y, kind: i % 2, hue: HUES[(i >> 1) % HUES.length], phase, alive: true, grow: 1 });
@@ -971,7 +1115,8 @@ function buildItems() {
       const py = c.y + (0.06 + 0.88 * rnd()) * c.h;
       if (pts.every(p => Math.hypot(p.x - px, p.y - py) >= minD)) pts.push({ x: px, y: py });
     }
-    pts.forEach((p, i) => {
+    pts.forEach((raw, i) => {
+      const p = tiltPt(raw.x, raw.y);
       const lx = p.x - offset;
       const phase = rnd() * 6.28;
       if (!inView(lx)) return;
@@ -981,9 +1126,10 @@ function buildItems() {
 
   // pickups the user placed by hand (K)
   SPOTS.forEach((s, i) => {
-    const lx = s.nx * W - offset;
+    const p = tiltPt(s.nx * W, s.ny * H);
+    const lx = p.x - offset;
     if (!inView(lx)) return;
-    items.push({ x: lx, y: s.ny * H, kind: i % 2, hue: HUES[(i + 3) % HUES.length], phase: i * 1.7, alive: true, grow: 1, custom: true });
+    items.push({ x: lx, y: p.y, kind: i % 2, hue: HUES[(i + 3) % HUES.length], phase: i * 1.7, alive: true, grow: 1, custom: true });
   });
 }
 let clearedAt = 0;
@@ -1249,7 +1395,12 @@ function normRect(a, bx, by) {
    ===================================================================== */
 const panelEl = document.getElementById('panel');
 const inPanel = e => panelEl.contains(e.target);
-const worldOf = e => { const p = toScene(e.clientX, e.clientY); return { x: p.x + offset, y: p.y, sx: p.x, sy: p.y }; };
+// Pointer position in layout space (undoes the tilt, so lines and pickups land where you click).
+const worldOf = e => {
+  const p = toScene(e.clientX, e.clientY);
+  const u = untiltPt(p.x + offset, p.y);
+  return { x: u.x, y: u.y, sx: p.x, sy: p.y };
+};
 
 let mouse = null;
 let drawing = false, activeStroke = null;
@@ -1431,7 +1582,7 @@ function drawCalibration() {
   ctx.strokeStyle = '#00ffd0'; ctx.lineWidth = 6;
   ctx.strokeRect(3, 3, vw - 6, vh - 6);
   ctx.fillStyle = '#00ffd0';
-  ctx.fillText(`PROJ ${UNIT}/${TOTAL} ${COURT} ${vw}x${vh}  camera:${camOK ? 'on' : 'off'}  mirror:${MIRROR ? 1 : 0} flip:${FLIP ? 1 : 0} rot:${ROT * 90} camrot:${CAMROT * 90} gap:${curGap().toFixed(2)} zoom:${CAMZOOM.toFixed(2)} camx:${CAMX.toFixed(2)} camy:${CAMY.toFixed(2)} sens:${SENS.toFixed(1)} layoutzoom:${curShape().z}%`, 14, vh - 14);
+  ctx.fillText(`PROJ ${UNIT}/${TOTAL} ${COURT} ${vw}x${vh}  camera:${camOK ? 'on' : 'off'}  mirror:${MIRROR ? 1 : 0} flip:${FLIP ? 1 : 0} rot:${ROT * 90} camrot:${CAMROT * 90} gap:${curGap().toFixed(2)} zoom:${CAMZOOM.toFixed(2)} camx:${CAMX.toFixed(2)} camy:${CAMY.toFixed(2)} sens:${SENS.toFixed(1)} layoutzoom:${curShape().z}% tilt:${curShape().ty}/${curShape().tp}deg`, 14, vh - 14);
   ctx.restore();
 }
 
@@ -1571,11 +1722,17 @@ function frame(now) {
   }
   ctx.globalCompositeOperation = 'source-over';
 
-  // live preview of the line being drawn
+  // live preview of the line being drawn (mapped through the tilt so it sits under the cursor)
   if (drawing && activeStroke) {
     ctx.save();
     ctx.translate(-offset, 0);
-    GL.withCtx(ctx, () => GL.renderStroke(activeStroke, true));
+    let ps = activeStroke;
+    if (tiltOn()) {
+      ps = Object.assign({}, activeStroke, {
+        points: activeStroke.points.map(p => { const m = tiltPt(p.nx * W, p.ny * H); return { nx: m.x / W, ny: m.y / H }; })
+      });
+    }
+    GL.withCtx(ctx, () => GL.renderStroke(ps, true));
     ctx.restore();
   }
 
@@ -1650,7 +1807,7 @@ function setCourt(key, notify = true) {
 }
 function stepCourt(d) { setCourt(COURTS[(COURTS.indexOf(COURT) + d + COURTS.length) % COURTS.length]); }
 
-// Zoom the whole current layout (kart or sport). Percent steps, 30%..250%.
+// Zoom the whole current layout (kart or sport layout). Percent steps, 30%..250%.
 function setLayoutZoom(v, notify = true) {
   const s = curShape();
   s.z = clamp(Math.round(v * 10) / 10, 30, 250);
@@ -1658,6 +1815,14 @@ function setLayoutZoom(v, notify = true) {
   if (notify) toast('Layout zoom: ' + s.z + '%', 1400);
 }
 function nudgeZoom(d) { setLayoutZoom(curShape().z + d); }
+
+// Tilt the current layout. key = 'ty' (left/right) or 'tp' (up/down), in degrees.
+function nudgeTilt(key, d) {
+  const s = curShape();
+  s[key] = clamp(Math.round((s[key] + d) * 10) / 10, -60, 60);
+  resize(); saveSettings(); syncUI();
+  toast((key === 'ty' ? 'Tilt left/right: ' : 'Tilt up/down: ') + s[key] + '°', 1400);
+}
 
 // Running track: 1, 2 or 3 lanes.
 function setLanes(n) {
@@ -1741,6 +1906,8 @@ function syncUI() {
   $('sShT').value = sh.t; $('vShT').textContent = sh.t + '%';
   $('sShX').value = sh.x; $('vShX').textContent = (sh.x > 0 ? '+' : '') + sh.x + '%';
   $('sShY').value = sh.y; $('vShY').textContent = (sh.y > 0 ? '+' : '') + sh.y + '%';
+  $('sTy').value = sh.ty; $('vTy').textContent = (sh.ty > 0 ? '+' : '') + sh.ty + '°';
+  $('sTp').value = sh.tp; $('vTp').textContent = (sh.tp > 0 ? '+' : '') + sh.tp + '°';
   const tLabel = { kart: 'Track width', kartoval: 'Track width', track: 'Track width (all lanes together)', hopscotch: 'Box size' }[COURT];
   $('rowShT').style.display = tLabel ? 'block' : 'none';
   if (tLabel) $('lShT').textContent = tLabel;
@@ -1789,14 +1956,15 @@ function syncUI() {
   $('pNext').addEventListener('click', () => stepCourt(1));
   $('pClose').addEventListener('click', () => togglePanel(false));
 
-  // per-layout shape sliders: zoom / reshape / move in place, nothing else on the floor changes
-  [['sShZ', 'z'], ['sShW', 'w'], ['sShH', 'h'], ['sShT', 't'], ['sShX', 'x'], ['sShY', 'y']].forEach(([id, key]) => {
+  // per-layout shape sliders: zoom / reshape / tilt / move in place, nothing else on the floor changes
+  [['sShZ', 'z'], ['sShW', 'w'], ['sShH', 'h'], ['sShT', 't'], ['sShX', 'x'], ['sShY', 'y'], ['sTy', 'ty'], ['sTp', 'tp']].forEach(([id, key]) => {
     const el = $(id);
     el.addEventListener('input', () => { curShape()[key] = parseFloat(el.value); resize(); saveSettings(); syncUI(); });
     el.addEventListener('change', () => el.blur());
   });
   document.querySelectorAll('#pLanes button').forEach(b => b.addEventListener('click', () => setLanes(+b.dataset.lanes)));
   $('pShapeReset').addEventListener('click', () => { SHAPES[COURT] = SHAPE_DEFAULT(); resize(); saveSettings(); syncUI(); toast('Shape reset for this layout'); });
+  $('pTiltReset').addEventListener('click', () => { const s = curShape(); s.ty = 0; s.tp = 0; resize(); saveSettings(); syncUI(); toast('Tilt reset for this layout'); });
 
   document.querySelectorAll('#pTotal button').forEach(b => b.addEventListener('click', () => setProjectors(+b.dataset.total, UNIT)));
   document.querySelectorAll('#pUnit button').forEach(b => b.addEventListener('click', () => setProjectors(TOTAL, +b.dataset.unit)));
@@ -1919,6 +2087,10 @@ window.addEventListener('keydown', e => {
   else if (k === 'n') { if (COURT === 'track') setLanes(curShape().n % 3 + 1); else toast('Lane count is for the Running Track layout (press T to switch)', 3200); }
   else if (e.key === ';') nudgeZoom(-2);
   else if (e.key === "'") nudgeZoom(2);
+  else if (e.key === '{') nudgeTilt('ty', -1);
+  else if (e.key === '}') nudgeTilt('ty', 1);
+  else if (e.key === '<') nudgeTilt('tp', -1);
+  else if (e.key === '>') nudgeTilt('tp', 1);
   else if (k === 'w') toggleDraw();
   else if (k === 's') straightenLines();
   else if (k === 'u') undoLine();
