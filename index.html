@@ -121,13 +121,17 @@
     </div>
 
     <div id="rowBowlDots">
-      <div class="small" style="margin-top:4px;color:#6ee7d0;font-weight:600">Bowling pin dots only</div>
+      <div class="small" style="margin-top:4px;color:#39ff14;font-weight:600">Bowling pin dots only</div>
       <label>Pin dots zoom<b id="vBowlDotZ"></b></label>
       <input type="range" id="sBowlDotZ" min="30" max="250" step="1">
       <label>Pin dots spread (vertical)<b id="vBowlDotW"></b></label>
       <input type="range" id="sBowlDotW" min="30" max="250" step="1">
       <label>Pin dots size<b id="vBowlDotS"></b></label>
       <input type="range" id="sBowlDotS" min="30" max="250" step="1">
+      <label>Pin dots stretch X (width)<b id="vBowlDotSX"></b></label>
+      <input type="range" id="sBowlDotSX" min="30" max="250" step="1">
+      <label>Pin dots stretch Y (height)<b id="vBowlDotSY"></b></label>
+      <input type="range" id="sBowlDotSY" min="30" max="250" step="1">
       <label>Pin dots move left / right<b id="vBowlDotX"></b></label>
       <input type="range" id="sBowlDotX" min="-50" max="50" step="0.5">
       <label>Pin dots move up / down<b id="vBowlDotY"></b></label>
@@ -163,11 +167,11 @@
   <section>
     <h4>Line colour <kbd>E</kbd> <span id="pPalName" style="text-transform:none;color:#94a3b8"></span></h4>
     <div class="grid6" id="pPalette">
-      <button class="sw" data-palette="official" style="background:linear-gradient(90deg,#f97316,#38bdf8,#facc15);font-size:9px;color:#000;font-weight:700">REG</button>
+      <button class="sw" data-palette="official" style="background:linear-gradient(90deg,#39ff14,#38bdf8,#facc15);font-size:9px;color:#000;font-weight:700">REG</button>
       <button class="sw" data-palette="white" style="background:#fff"></button>
       <button class="sw" data-palette="yellow" style="background:#facc15"></button>
       <button class="sw" data-palette="cyan" style="background:#22d3ee"></button>
-      <button class="sw" data-palette="green" style="background:#a3e635"></button>
+      <button class="sw" data-palette="green" style="background:#39ff14"></button>
       <button class="sw" data-palette="orange" style="background:#f97316"></button>
     </div>
     <div class="small">Colour applies to the sport layouts. The kart track keeps its neon colours.</div>
@@ -206,7 +210,7 @@
     <div class="grid6" id="pDrawColors">
       <button class="sw" data-drawcolor="#facc15" style="background:#facc15"></button>
       <button class="sw" data-drawcolor="#22d3ee" style="background:#22d3ee"></button>
-      <button class="sw" data-drawcolor="#a3e635" style="background:#a3e635"></button>
+      <button class="sw" data-drawcolor="#39ff14" style="background:#39ff14"></button>
       <button class="sw" data-drawcolor="#f97316" style="background:#f97316"></button>
       <button class="sw" data-drawcolor="#f43f5e" style="background:#f43f5e"></button>
       <button class="sw" data-drawcolor="#ffffff" style="background:#fff"></button>
@@ -274,7 +278,7 @@ let SENS = parseFloat(pick('sens', 1));
 let ROT = ((parseInt(pick('rot', 0), 10) % 4) + 4) % 4;
 let CAMROT = ((parseInt(pick('camrot', 0), 10) % 4) + 4) % 4;
 let GAP = parseFloat(pick('gap', 0.5));
-let GAPG = parseFloat(pick('gapg', 0));   // gap used by the sport layouts (0 = seamless floor)
+let GAPG = parseFloat(pick('gapg', 0));
 const curGap = () => (typeof isKart === 'function' && isKart()) ? GAP : GAPG;
 const setGap = v => { if (typeof isKart === 'function' && isKart()) GAP = v; else GAPG = v; };
 let TOTAL = 1, UNIT = 1;
@@ -322,14 +326,9 @@ function hsl(h, l, a) {
 
 /* =====================================================================
    FLOOR STUDIO ENGINE
-   Sport layouts are deliberately minimal: lines only, no text.
-   Each layout is sized from independent width / height (shapeW / shapeH)
-   plus a uniform zoom (shapeZ), so you can squeeze, widen or zoom it to
-   match floor markings without touching the rest of the projection.
-   World space = the kart app's W x H (both projectors + the gap).
    ===================================================================== */
 const GL = (function () {
-  let ctx = null;   // injected target context (shadows the scene ctx on purpose)
+  let ctx = null;
 
   const SPORT_METADATA = {
     soccer:    { name: 'Soccer Field (minimal)' },
@@ -342,10 +341,10 @@ const GL = (function () {
   };
   const SPORT_KEYS = Object.keys(SPORT_METADATA);
 
-  const PALETTE_SWATCHES = { white: '#ffffff', yellow: '#facc15', cyan: '#22d3ee', green: '#a3e635', orange: '#f97316' };
+  const PALETTE_SWATCHES = { white: '#ffffff', yellow: '#facc15', cyan: '#22d3ee', green: '#39ff14', orange: '#f97316' };
   const PALETTE_NAMES = {
     official: 'Official multi-colour', white: 'Pure white', yellow: 'High-vis yellow',
-    cyan: 'Electric cyan', green: 'Laser green', orange: 'Safety orange'
+    cyan: 'Electric cyan', green: 'Neon green', orange: 'Safety orange'
   };
 
   const state = {
@@ -356,7 +355,6 @@ const GL = (function () {
     lineGlow: 35,
     courtScale: 90,
     surfaceMode: 'blackout',
-    // per-layout shape (percent), filled in by applyShape()
     shapeW: 100, shapeH: 100, shapeT: 100, shapeX: 0, shapeY: 0, shapeZ: 100, shapeO: 0,
     lanes: 3,
     hopLen: 4,
@@ -367,6 +365,8 @@ const GL = (function () {
     bowlDotZ: 100,
     bowlDotW: 100,
     bowlDotS: 100,
+    bowlDotSX: 100,
+    bowlDotSY: 100,
     bowlDotX: 0,
     bowlDotY: 0,
     drawTool: 'smart',
@@ -377,7 +377,6 @@ const GL = (function () {
     drawnLines: []
   };
 
-  // ---------- colour / stroke helpers ----------
   function resolveLineColor(officialHex) {
     if (state.palette !== 'official' && PALETTE_SWATCHES[state.palette]) {
       const chosen = PALETTE_SWATCHES[state.palette];
@@ -444,8 +443,6 @@ const GL = (function () {
     ctx.restore();
   }
 
-  // Base rect from the court-margin slider, then independent width / height, uniform zoom and shift.
-  // raw = true ignores the per-layout shape (used for the multi-projector stretch maths).
   function getCourtRect(aspectRatio, scaleMultiplier = 1.0, raw = false) {
     const scale = (state.courtScale / 100) * scaleMultiplier;
     const maxW = state.virtualW * scale;
@@ -463,11 +460,10 @@ const GL = (function () {
     return { x: cx - w * 0.5, y: cy - h * 0.5, w, h, cx, cy };
   }
 
-  // ---------- SOCCER (minimal: border, halfway line, centre circle, one box each end) ----------
   function drawSoccer() {
     const { x, y, w, h, cx, cy } = getCourtRect(2.0, 1.0);
     ctx.save();
-    setCourtStroke('#10b981', 1.1);
+    setCourtStroke('#39ff14', 1.1);
     ctx.strokeRect(x, y, w, h);
     ctx.beginPath(); ctx.moveTo(cx, y); ctx.lineTo(cx, y + h); ctx.stroke();
     ctx.beginPath(); ctx.arc(cx, cy, Math.min(w, h) * 0.18, 0, Math.PI * 2); ctx.stroke();
@@ -477,7 +473,6 @@ const GL = (function () {
     ctx.restore();
   }
 
-  // ---------- RUNNING TRACK (1, 2 or 3 lanes; just the lane lines) ----------
   function drawTrack() {
     const lanes = clamp(Math.round(state.lanes || 3), 1, 3);
     const { w, h, cx, cy } = getCourtRect(1.95, 1.0);
@@ -488,7 +483,7 @@ const GL = (function () {
     for (let i = 0; i <= lanes; i++) {
       const r = outerR - i * laneWidth;
       const isBorder = i === 0 || i === lanes;
-      setCourtStroke(isBorder ? '#ffffff' : '#f43f5e', isBorder ? 1.15 : 0.85);
+      setCourtStroke(isBorder ? '#ffffff' : '#39ff14', isBorder ? 1.15 : 0.85);
       ctx.beginPath();
       ctx.moveTo(cx - straightHalf, cy - r);
       ctx.lineTo(cx + straightHalf, cy - r);
@@ -501,11 +496,10 @@ const GL = (function () {
     ctx.restore();
   }
 
-  // ---------- TENNIS (lines only) ----------
   function drawTennis() {
     const { x, y, w, h, cx, cy } = getCourtRect(78 / 36, 1.0);
     ctx.save();
-    setCourtStroke('#a3e635', 1.1);
+    setCourtStroke('#39ff14', 1.1);
     ctx.strokeRect(x, y, w, h);
 
     const alley = h * (4.5 / 36);
@@ -533,7 +527,7 @@ const GL = (function () {
     ctx.restore();
   }
 
-  // ---------- BASKETBALL HALF COURT (coloured outer/3pt arcs do not overlap white inner key/lines) ----------
+  // ---------- BASKETBALL HALF COURT (smooth oval arcs + neon green styling) ----------
   function drawHalfCourt() {
     const { x, y, w, h, cx } = getCourtRect(50 / 47, 1.0);
     const sx = w / 50, sy = h / 47;
@@ -552,9 +546,9 @@ const GL = (function () {
     const widthBoost = Math.max(1.0, state.shapeW / 100);
     const R3 = 23.75;
     const arcs = [
-      { r: R3,                      c: '#f43f5e', m: 1.25, sideOffset: 22.0 * Math.min(1.12, 0.95 + (widthBoost - 1) * 0.15) },
-      { r: Math.max(6, R3 - 4 * k), c: '#facc15', m: 1.1,  sideOffset: 17.5 * Math.min(1.12, 0.95 + (widthBoost - 1) * 0.15) },
-      { r: Math.max(6, R3 - 8 * k), c: '#a3e635', m: 1.1,  sideOffset: 13.0 * Math.min(1.12, 0.95 + (widthBoost - 1) * 0.15) }
+      { r: R3,                      c: '#39ff14', m: 1.25, sideOffset: 22.0 * Math.min(1.12, 0.95 + (widthBoost - 1) * 0.15) },
+      { r: Math.max(6, R3 - 4 * k), c: '#39ff14', m: 1.1,  sideOffset: 17.5 * Math.min(1.12, 0.95 + (widthBoost - 1) * 0.15) },
+      { r: Math.max(6, R3 - 8 * k), c: '#39ff14', m: 1.1,  sideOffset: 13.0 * Math.min(1.12, 0.95 + (widthBoost - 1) * 0.15) }
     ];
 
     ctx.save();
@@ -569,32 +563,46 @@ const GL = (function () {
     });
     ctx.clip('evenodd');
 
-    setCourtStroke('#38bdf8', 1.0);
+    setCourtStroke('#39ff14', 1.0);
     ctx.strokeRect(x, y, w, h);
 
     for (const a of arcs) {
-      const xs = Math.min(a.r, a.sideOffset);
-      const ys = a.r > xs ? Math.sqrt(a.r * a.r - xs * xs) : 0;
-      const tL = Math.atan2(-d * ys, -xs), tR = Math.atan2(-d * ys, xs);
+      const xs = Math.min(a.r * 0.95, a.sideOffset);
+      const rxPx = a.r * sx;
+      const ryPx = Math.max(Math.abs(Y(a.r + HOOP) - baseY), a.r * sy * 0.92);
+
+      const startX = X(-xs);
+      const endX = X(xs);
+      const startY = Y(0);
+      const peakY = hy - d * ryPx;
+      const cp1x = startX;
+      const cp1y = peakY + (startY - peakY) * 0.22;
+      const cp2x = hx - rxPx * 0.65;
+      const cp2y = peakY;
+
+      const cp3x = hx + rxPx * 0.65;
+      const cp3y = peakY;
+      const cp4x = endX;
+      const cp4y = peakY + (startY - peakY) * 0.22;
+
       setCourtStroke(a.c, a.m);
       ctx.beginPath();
-      ctx.moveTo(X(-xs), Y(0));
-      ctx.lineTo(X(-xs), Y(HOOP + ys));
-      ctx.ellipse(hx, hy, a.r * sx, a.r * sy, 0, tL, tR, d === -1);
-      ctx.lineTo(X(xs), Y(0));
+      ctx.moveTo(startX, startY);
+      ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, hx, peakY);
+      ctx.bezierCurveTo(cp3x, cp3y, cp4x, cp4y, endX, startY);
       ctx.stroke();
     }
     ctx.restore();
 
-    setCourtStroke('#ffffff', 1.0);
+    setCourtStroke('#39ff14', 1.0);
     ctx.beginPath();
     ctx.moveTo(X(-8), Y(0)); ctx.lineTo(X(-8), Y(19)); ctx.lineTo(X(8), Y(19)); ctx.lineTo(X(8), Y(0));
     ctx.stroke();
     ctx.beginPath(); ctx.ellipse(X(0), Y(19), 6 * sx, 6 * sy, 0, awayStart, awayStart + PI); ctx.stroke();
-    setCourtStroke('#ffffff', 0.8, [7, 7]);
+    setCourtStroke('#39ff14', 0.85, [7, 7]);
     ctx.beginPath(); ctx.ellipse(X(0), Y(19), 6 * sx, 6 * sy, 0, awayStart + PI, awayStart + 2 * PI); ctx.stroke();
 
-    setCourtStroke('#ffffff', 0.9);
+    setCourtStroke('#39ff14', 0.95);
     ctx.beginPath(); ctx.ellipse(hx, hy, 4 * sx, 4 * sy, 0, awayStart, awayStart + PI); ctx.stroke();
     ctx.beginPath();
     ctx.moveTo(X(-4), Y(0)); ctx.lineTo(X(-4), Y(HOOP));
@@ -603,14 +611,13 @@ const GL = (function () {
 
     setCourtStroke('#ffffff', 1.8);
     ctx.beginPath(); ctx.moveTo(X(-3), Y(4)); ctx.lineTo(X(3), Y(4)); ctx.stroke();
-    setCourtStroke('#f97316', 1.2);
+    setCourtStroke('#39ff14', 1.25);
     ctx.beginPath(); ctx.moveTo(X(0), Y(4)); ctx.lineTo(X(0), Y(HOOP - 0.75)); ctx.stroke();
     ctx.beginPath(); ctx.ellipse(hx, hy, 0.75 * sx, 0.75 * sy, 0, 0, PI * 2); ctx.stroke();
 
     ctx.restore();
   }
 
-  // ---------- HOPSCOTCH: configurable length (4..20 rows), 1..3 side-by-side tracks ----------
   function drawHopscotch() {
     const count = clamp(Math.round(state.hopLen || 4), 4, 20);
     const tracks = clamp(Math.round(state.hopTracks || 1), 1, 3);
@@ -628,7 +635,7 @@ const GL = (function () {
     const totalW = count * cw;
     const x0 = cx - totalW * 0.5;
     const y0 = cy - totalSpanH * 0.5;
-    const paletteCycle = ['#facc15', '#38bdf8', '#a3e635', '#f472b6', '#f97316', '#c084fc'];
+    const paletteCycle = ['#facc15', '#38bdf8', '#39ff14', '#f472b6', '#f97316', '#c084fc'];
 
     ctx.save();
     for (let tr = 0; tr < tracks; tr++) {
@@ -649,86 +656,63 @@ const GL = (function () {
     ctx.restore();
   }
 
-  // ---------- BOWLING ALLEY (horizontal lanes stacked top-to-bottom; pins on left, split along short/vertical axis for 2 projectors) ----------
+  // ---------- BOWLING ALLEY (neon green high-vis + independent X/Y stretch on pin dots) ----------
   function drawSingleHorizontalBowlingLane(lx, ly, lw, lh, laneIdx) {
     const gutterH = lh * (state.shapeT / 100) * 0.14;
     const boardY = ly + gutterH;
     const boardH = Math.max(12, lh - gutterH * 2);
 
+    const neonGreen = state.palette === 'official' ? '#39ff14' : resolveLineColor('#39ff14');
+    const accentAlt = state.palette === 'official'
+      ? (laneIdx % 2 === 0 ? '#39ff14' : '#22d3ee')
+      : resolveLineColor('#39ff14');
+
     ctx.save();
-    ctx.shadowBlur = 0;
 
-    // Gutters (top & bottom of this horizontal lane)
-    const gutterFill = state.surfaceMode === 'floodlight' ? '#94a3b8' : '#334155';
-    ctx.fillStyle = gutterFill;
-    ctx.fillRect(lx, ly, lw, gutterH);
-    ctx.fillRect(lx, boardY + boardH, lw, gutterH);
-
-    // Wood-grain lane planks (running horizontally)
-    const planks = 18;
-    const ph = boardH / planks;
-    for (let i = 0; i < planks; i++) {
-      if (state.surfaceMode === 'floodlight') {
-        ctx.fillStyle = i % 2 === 0 ? '#fde68a' : '#fcd34d';
-      } else {
-        ctx.fillStyle = i % 2 === 0 ? '#d9a441' : '#c68e2d';
-      }
-      ctx.fillRect(lx, boardY + i * ph, lw, ph + 0.5);
+    if (state.surfaceMode === 'floodlight') {
+      ctx.save();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.08)';
+      ctx.fillRect(lx, boardY, lw, boardH);
+      ctx.restore();
     }
 
-    // Subtle plank seams
-    ctx.strokeStyle = 'rgba(92, 52, 8, 0.22)';
-    ctx.lineWidth = 1;
-    for (let i = 1; i < planks; i++) {
-      const py = boardY + i * ph;
-      ctx.beginPath(); ctx.moveTo(lx, py); ctx.lineTo(lx + lw, py); ctx.stroke();
-    }
-
-    // Lane outer & gutter border lines
-    setCourtStroke('#ffffff', 1.0);
+    setCourtStroke(neonGreen, 0.8);
     ctx.strokeRect(lx, ly, lw, lh);
     ctx.beginPath();
     ctx.moveTo(lx, boardY); ctx.lineTo(lx + lw, boardY);
     ctx.moveTo(lx, boardY + boardH); ctx.lineTo(lx + lw, boardY + boardH);
     ctx.stroke();
 
-    // Approach dots (right / near end) + foul line
     const foulX = lx + lw * 0.77;
     const frontDotX = lx + lw * 0.845;
     const backDotX = lx + lw * 0.935;
     const dotRows = [-0.36, -0.22, -0.09, 0.09, 0.22, 0.36];
-    const dotColor = state.surfaceMode === 'floodlight' ? '#0f172a' : '#111827';
 
-    ctx.fillStyle = dotColor;
+    setCourtStroke(neonGreen, 0.8);
     for (const rOff of dotRows) {
       const dy = boardY + boardH * (0.5 + rOff);
       const isCenter = Math.abs(rOff) < 0.12;
-      const r = Math.max(2.2, boardH * (isCenter ? 0.026 : 0.019));
+      const r = Math.max(2.5, boardH * (isCenter ? 0.028 : 0.02));
       ctx.beginPath(); ctx.arc(frontDotX, dy, r, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.arc(backDotX, dy, r, 0, Math.PI * 2); ctx.fill();
     }
 
-    // Foul line & foul-line dots
-    ctx.strokeStyle = dotColor;
-    ctx.lineWidth = Math.max(1.5, state.lineWidth * 0.45);
+    setCourtStroke(accentAlt, 0.9);
     ctx.beginPath(); ctx.moveTo(foulX, boardY); ctx.lineTo(foulX, boardY + boardH); ctx.stroke();
 
     const foulDotX = foulX - lw * 0.014;
     for (const rOff of [-0.38, -0.31, -0.24, -0.17, -0.10, 0.10, 0.17, 0.24, 0.31, 0.38]) {
       const dy = boardY + boardH * (0.5 + rOff);
-      ctx.beginPath(); ctx.arc(foulDotX, dy, Math.max(1.8, boardH * 0.014), 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(foulDotX, dy, Math.max(2.0, boardH * 0.015), 0, Math.PI * 2); ctx.fill();
     }
 
-    // Chevron / range-finder darts (pointing left toward pins)
     const dartBaseX = lx + lw * 0.65;
     const dartSpanX = lw * 0.065;
     const dartStepY = boardH * 0.072;
-    const dartSize = Math.max(4, boardH * 0.036);
-    const chevronColor = state.palette === 'official'
-      ? (laneIdx % 2 === 0 ? '#ef4444' : '#2563eb')
-      : resolveLineColor('#ef4444');
+    const dartSize = Math.max(4.5, boardH * 0.038);
 
-    ctx.fillStyle = chevronColor;
+    setCourtStroke(accentAlt, 0.85);
     for (let d = -3; d <= 3; d++) {
       const absD = Math.abs(d);
       const cxD = dartBaseX + absD * (dartSpanX / 3);
@@ -742,10 +726,9 @@ const GL = (function () {
       ctx.lineTo(baseX - dartSize * 0.28, cyD);
       ctx.lineTo(baseX, cyD - halfH);
       ctx.closePath();
-      ctx.fill();
+      ctx.stroke();
     }
 
-    // 10-pin marking dots (left / far end, matching sketch, with independent pin-dot controls)
     const basePinSpacingY = boardH * 0.155;
     const basePinSpacingX = basePinSpacingY * 0.866;
     const basePinRadius = Math.max(4, basePinSpacingY * 0.31);
@@ -756,15 +739,19 @@ const GL = (function () {
     const pinDotZ = (state.bowlDotZ !== undefined ? state.bowlDotZ : 100) / 100;
     const pinDotW = (state.bowlDotW !== undefined ? state.bowlDotW : 100) / 100;
     const pinDotS = (state.bowlDotS !== undefined ? state.bowlDotS : 100) / 100;
+    const pinDotSX = (state.bowlDotSX !== undefined ? state.bowlDotSX : 100) / 100;
+    const pinDotSY = (state.bowlDotSY !== undefined ? state.bowlDotSY : 100) / 100;
     const pinDotOffX = lw * ((state.bowlDotX || 0) / 100);
     const pinDotOffY = boardH * ((state.bowlDotY || 0) / 100);
 
     const pinSpacingX = basePinSpacingX * pinDotZ;
     const pinSpacingY = basePinSpacingY * pinDotZ * pinDotW;
-    const pinRadius = Math.max(1.5, basePinRadius * pinDotZ * pinDotS);
+    const pinRadius = Math.max(2, basePinRadius * pinDotZ * pinDotS);
+    const rx = Math.max(1.5, pinRadius * pinDotSX);
+    const ry = Math.max(1.5, pinRadius * pinDotSY);
+
     const headPinX = pinDeckCenterX + pinDotOffX + (baseHeadPinX - pinDeckCenterX) * pinDotZ;
     const pinCenterY = pinDeckCenterY + pinDotOffY;
-    const pinStroke = state.surfaceMode === 'floodlight' ? '#1e293b' : 'rgba(15, 23, 42, 0.55)';
 
     for (let col = 0; col < 4; col++) {
       const countInCol = col + 1;
@@ -772,13 +759,11 @@ const GL = (function () {
       for (let row = 0; row < countInCol; row++) {
         const py = pinCenterY + (row - (countInCol - 1) * 0.5) * pinSpacingY;
         ctx.save();
-        ctx.shadowColor = 'rgba(0,0,0,0.28)';
-        ctx.shadowBlur = 4;
+        setCourtStroke(neonGreen, 0.9);
         ctx.fillStyle = '#ffffff';
-        ctx.beginPath(); ctx.arc(px, py, pinRadius, 0, Math.PI * 2); ctx.fill();
-        ctx.shadowBlur = 0;
-        ctx.strokeStyle = pinStroke;
-        ctx.lineWidth = Math.max(1.2, state.lineWidth * 0.28);
+        ctx.beginPath();
+        ctx.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
         ctx.stroke();
         ctx.restore();
       }
@@ -803,11 +788,10 @@ const GL = (function () {
     }
   }
 
-  // ---------- BLANK: border only ----------
   function drawBlank() {
     const { x, y, w, h } = getCourtRect(94 / 50, 1.0);
     ctx.save();
-    setCourtStroke('#38bdf8', 1.0);
+    setCourtStroke('#39ff14', 1.0);
     ctx.strokeRect(x, y, w, h);
     ctx.restore();
   }
@@ -834,7 +818,6 @@ const GL = (function () {
     }
   }
 
-  // ---------- FREE DRAW & SMART STRAIGHTEN ----------
   function snapLineEndpointInWorld(x1, y1, x2, y2, forceLock15 = false) {
     const dx = x2 - x1, dy = y2 - y1;
     const len = Math.hypot(dx, dy);
@@ -1013,7 +996,7 @@ const COURT_BOX = {
 const SHAPE_DEFAULT = () => ({
   w: 100, h: 100, t: 100, x: 0, y: 0, z: 100, n: 3, ty: 0, tp: 0, o: 0,
   len: 4, htracks: 1, hgap: 60, blanes: 2, bgap: 45,
-  bdz: 100, bdw: 100, bds: 100, bdx: 0, bdy: 0
+  bdz: 100, bdw: 100, bds: 100, bdsx: 100, bdsy: 100, bdx: 0, bdy: 0
 });
 let SHAPES = (saved.shapes && typeof saved.shapes === 'object') ? saved.shapes : {};
 function curShape() {
@@ -1034,13 +1017,12 @@ function applyShape() {
   GS.bowlDotZ = clamp(s.bdz !== undefined ? s.bdz : 100, 30, 250);
   GS.bowlDotW = clamp(s.bdw !== undefined ? s.bdw : 100, 30, 250);
   GS.bowlDotS = clamp(s.bds !== undefined ? s.bds : 100, 30, 250);
+  GS.bowlDotSX = clamp(s.bdsx !== undefined ? s.bdsx : 100, 30, 250);
+  GS.bowlDotSY = clamp(s.bdsy !== undefined ? s.bdsy : 100, 30, 250);
   GS.bowlDotX = clamp(s.bdx !== undefined ? s.bdx : 0, -50, 50);
   GS.bowlDotY = clamp(s.bdy !== undefined ? s.bdy : 0, -50, 50);
 }
 
-/* =====================================================================
-   TILT (keystone / perspective) for the current layout.
-   ===================================================================== */
 const TILT = { yaw: 0, pitch: 0, px: 0, py: 0, f: 1 };
 const tiltOn = () => TILT.yaw !== 0 || TILT.pitch !== 0;
 const RAD = Math.PI / 180;
@@ -1641,10 +1623,8 @@ function sceneToDisplay(sceneX, sceneY) {
 
 function camHits(it, r) {
   const displayed = sceneToDisplay(it.x, it.y);
-
   const gx = displayed.x / cv.width * GW;
   const gy = displayed.y / cv.height * GH;
-
   const scaleX = cv.width / vw;
   const displayedRadius = (r * scaleX) * 1.8;
   const rc = displayedRadius / cv.width * GW;
@@ -1895,10 +1875,7 @@ function drawCalibration() {
 
 function drawFocusOverlay() {
   let z = ZONE;
-  if (zoneEdit && dragA) {
-    z = dragA.rect;
-  }
-
+  if (zoneEdit && dragA) z = dragA.rect;
   if (z && (zoneEdit || debug)) {
     const corners = [
       sceneToDisplay(z.x0 * vw, z.y0 * vh),
@@ -1906,66 +1883,36 @@ function drawFocusOverlay() {
       sceneToDisplay(z.x1 * vw, z.y1 * vh),
       sceneToDisplay(z.x0 * vw, z.y1 * vh)
     ];
-
     dctx.save();
-
     dctx.beginPath();
     dctx.moveTo(corners[0].x, corners[0].y);
-    for (let i = 1; i < corners.length; i++) {
-      dctx.lineTo(corners[i].x, corners[i].y);
-    }
+    for (let i = 1; i < corners.length; i++) dctx.lineTo(corners[i].x, corners[i].y);
     dctx.closePath();
-
-    if (zoneEdit) {
-      dctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
-      dctx.fill();
-    }
-
+    if (zoneEdit) { dctx.fillStyle = 'rgba(0, 0, 0, 0.18)'; dctx.fill(); }
     dctx.strokeStyle = 'rgba(255,255,255,0.85)';
     dctx.lineWidth = 2;
     dctx.setLineDash([10, 8]);
     dctx.stroke();
     dctx.setLineDash([]);
-
     dctx.restore();
   }
-
   if (debug) {
     const cellWidth = cv.width / GW;
     const cellHeight = cv.height / GH;
-
     dctx.save();
-
     for (let i = 0; i < mf.length; i++) {
       const value = mf[i];
       if (value < 0.05) continue;
-
-      dctx.fillStyle =
-        `rgba(0,255,255,${Math.min(0.55, value * 0.6)})`;
-
-      dctx.fillRect(
-        (i % GW) * cellWidth,
-        Math.floor(i / GW) * cellHeight,
-        cellWidth + 0.5,
-        cellHeight + 0.5
-      );
+      dctx.fillStyle = `rgba(0,255,255,${Math.min(0.55, value * 0.6)})`;
+      dctx.fillRect((i % GW) * cellWidth, Math.floor(i / GW) * cellHeight, cellWidth + 0.5, cellHeight + 0.5);
     }
-
     if (lock) {
       dctx.strokeStyle = 'rgba(120,255,160,0.95)';
       dctx.lineWidth = 3;
-
       dctx.beginPath();
-      dctx.arc(
-        (lock.x + 0.5) / GW * cv.width,
-        (lock.y + 0.5) / GH * cv.height,
-        LOCK_R / GW * cv.width * 0.5,
-        0,
-        Math.PI * 2
-      );
+      dctx.arc((lock.x + 0.5) / GW * cv.width, (lock.y + 0.5) / GH * cv.height, LOCK_R / GW * cv.width * 0.5, 0, Math.PI * 2);
       dctx.stroke();
     }
-
     dctx.restore();
   }
 }
@@ -2060,18 +2007,12 @@ function frame(now) {
   dctx.save();
   dctx.translate(cv.width / 2, cv.height / 2);
   dctx.rotate(ROT * Math.PI / 2);
-  if (ROT % 2 !== 0) {
-    dctx.scale(cv.height / cv.width, cv.width / cv.height);
-  }
+  if (ROT % 2 !== 0) dctx.scale(cv.height / cv.width, cv.width / cv.height);
   dctx.drawImage(sc, -vw / 2, -vh / 2);
   dctx.restore();
 
   drawFocusOverlay();
-
-  if (showCal) {
-    drawCalibration();
-  }
-
+  if (showCal) drawCalibration();
   requestAnimationFrame(frame);
 }
 
@@ -2080,9 +2021,6 @@ function toggleFullscreen() {
   else document.documentElement.requestFullscreen().catch(() => {});
 }
 
-/* =====================================================================
-   Floor Studio actions + panel wiring
-   ===================================================================== */
 const $ = id => document.getElementById(id);
 const SURF_NAMES = { blackout: 'Laser blackout', hardwood: 'Maple hardwood', floodlight: 'Bright floodlight', xray_invert: 'X-ray high-vis' };
 
@@ -2299,11 +2237,15 @@ function syncUI() {
   const bdz = clamp(sh.bdz !== undefined ? sh.bdz : 100, 30, 250);
   const bdw = clamp(sh.bdw !== undefined ? sh.bdw : 100, 30, 250);
   const bds = clamp(sh.bds !== undefined ? sh.bds : 100, 30, 250);
+  const bdsx = clamp(sh.bdsx !== undefined ? sh.bdsx : 100, 30, 250);
+  const bdsy = clamp(sh.bdsy !== undefined ? sh.bdsy : 100, 30, 250);
   const bdx = clamp(sh.bdx !== undefined ? sh.bdx : 0, -50, 50);
   const bdy = clamp(sh.bdy !== undefined ? sh.bdy : 0, -50, 50);
   $('sBowlDotZ').value = bdz; $('vBowlDotZ').textContent = bdz + '%';
   $('sBowlDotW').value = bdw; $('vBowlDotW').textContent = bdw + '%';
   $('sBowlDotS').value = bds; $('vBowlDotS').textContent = bds + '%';
+  $('sBowlDotSX').value = bdsx; $('vBowlDotSX').textContent = bdsx + '%';
+  $('sBowlDotSY').value = bdsy; $('vBowlDotSY').textContent = bdsy + '%';
   $('sBowlDotX').value = bdx; $('vBowlDotX').textContent = (bdx > 0 ? '+' : '') + bdx + '%';
   $('sBowlDotY').value = bdy; $('vBowlDotY').textContent = (bdy > 0 ? '+' : '') + bdy + '%';
 
@@ -2349,14 +2291,14 @@ function syncUI() {
     el.addEventListener('input', () => { curShape()[key] = parseFloat(el.value); resize(); saveSettings(); syncUI(); });
     el.addEventListener('change', () => el.blur());
   });
-  [['sBowlDotZ', 'bdz'], ['sBowlDotW', 'bdw'], ['sBowlDotS', 'bds'], ['sBowlDotX', 'bdx'], ['sBowlDotY', 'bdy']].forEach(([id, key]) => {
+  [['sBowlDotZ', 'bdz'], ['sBowlDotW', 'bdw'], ['sBowlDotS', 'bds'], ['sBowlDotSX', 'bdsx'], ['sBowlDotSY', 'bdsy'], ['sBowlDotX', 'bdx'], ['sBowlDotY', 'bdy']].forEach(([id, key]) => {
     const el = $(id);
     el.addEventListener('input', () => { curShape()[key] = parseFloat(el.value); resize(); saveSettings(); syncUI(); });
     el.addEventListener('change', () => el.blur());
   });
   $('pBowlDotReset').addEventListener('click', () => {
     const s = curShape();
-    s.bdz = 100; s.bdw = 100; s.bds = 100; s.bdx = 0; s.bdy = 0;
+    s.bdz = 100; s.bdw = 100; s.bds = 100; s.bdsx = 100; s.bdsy = 100; s.bdx = 0; s.bdy = 0;
     resize(); saveSettings(); syncUI(); toast('Bowling pin dots reset');
   });
 
@@ -2446,56 +2388,15 @@ window.addEventListener('keydown', e => {
   if (e.key === 'F3') { e.preventDefault(); setProjectors(TOTAL % 4 + 1, UNIT); return; }
   if (e.key === 'F4') { e.preventDefault(); setProjectors(TOTAL, UNIT % TOTAL + 1); return; }
   const k = e.key.toLowerCase();
-  if (k === 'f') {
-    toggleFullscreen();
-  }
-  else if (e.shiftKey && e.key === 'ArrowLeft') {
-    CAMX -= 0.02;
-    havePrev = false;
-    saveSettings();
-    toast('Camera X: ' + CAMX.toFixed(2));
-  }
-  else if (e.shiftKey && e.key === 'ArrowRight') {
-    CAMX += 0.02;
-    havePrev = false;
-    saveSettings();
-    toast('Camera X: ' + CAMX.toFixed(2));
-  }
-  else if (e.shiftKey && e.key === 'ArrowUp') {
-    CAMY -= 0.02;
-    havePrev = false;
-    saveSettings();
-    toast('Camera Y: ' + CAMY.toFixed(2));
-  }
-  else if (e.shiftKey && e.key === 'ArrowDown') {
-    CAMY += 0.02;
-    havePrev = false;
-    saveSettings();
-    toast('Camera Y: ' + CAMY.toFixed(2));
-  }
-  else if (e.key === 'ArrowLeft') {
-    ROT = (ROT + 3) % 4;
-    saveSettings();
-    toast('Picture rotation: ' + ROT * 90 + '°');
-  }
-  else if (e.key === 'ArrowRight') {
-    ROT = (ROT + 1) % 4;
-    saveSettings();
-    toast('Picture rotation: ' + ROT * 90 + '°');
-  }
-  else if (e.key === 'ArrowUp') {
-    CAMROT = (CAMROT + 1) % 4;
-    havePrev = false;
-    saveSettings();
-    toast('Camera rotation: ' + CAMROT * 90 + '°');
-  }
-  else if (e.key === 'ArrowDown') {
-    CAMROT = (CAMROT + 3) % 4;
-    havePrev = false;
-    saveSettings();
-    toast('Camera rotation: ' + CAMROT * 90 + '°');
-  }
-  // ---- Floor Studio keys ----
+  if (k === 'f') toggleFullscreen();
+  else if (e.shiftKey && e.key === 'ArrowLeft') { CAMX -= 0.02; havePrev = false; saveSettings(); toast('Camera X: ' + CAMX.toFixed(2)); }
+  else if (e.shiftKey && e.key === 'ArrowRight') { CAMX += 0.02; havePrev = false; saveSettings(); toast('Camera X: ' + CAMX.toFixed(2)); }
+  else if (e.shiftKey && e.key === 'ArrowUp') { CAMY -= 0.02; havePrev = false; saveSettings(); toast('Camera Y: ' + CAMY.toFixed(2)); }
+  else if (e.shiftKey && e.key === 'ArrowDown') { CAMY += 0.02; havePrev = false; saveSettings(); toast('Camera Y: ' + CAMY.toFixed(2)); }
+  else if (e.key === 'ArrowLeft') { ROT = (ROT + 3) % 4; saveSettings(); toast('Picture rotation: ' + ROT * 90 + '°'); }
+  else if (e.key === 'ArrowRight') { ROT = (ROT + 1) % 4; saveSettings(); toast('Picture rotation: ' + ROT * 90 + '°'); }
+  else if (e.key === 'ArrowUp') { CAMROT = (CAMROT + 1) % 4; havePrev = false; saveSettings(); toast('Camera rotation: ' + CAMROT * 90 + '°'); }
+  else if (e.key === 'ArrowDown') { CAMROT = (CAMROT + 3) % 4; havePrev = false; saveSettings(); toast('Camera rotation: ' + CAMROT * 90 + '°'); }
   else if (k === 't') stepCourt(e.shiftKey ? -1 : 1);
   else if (k === 'n') {
     if (COURT === 'track') setLanes(curShape().n % 3 + 1);
@@ -2525,7 +2426,6 @@ window.addEventListener('keydown', e => {
   else if (e.key === '7') { setScale(GS.courtScale - 3); toast('Court margin: ' + GS.courtScale + '%'); }
   else if (e.key === '8') { setScale(GS.courtScale + 3); toast('Court margin: ' + GS.courtScale + '%'); }
   else if (e.key === 'Escape') { if (drawMode) toggleDraw(false); else if (spotMode) toggleSpots(false); else togglePanel(false); }
-  // ---- original kart keys ----
   else if (k === 'm') { MIRROR = !MIRROR; havePrev = false; saveSettings(); toast('Mirror camera: ' + (MIRROR ? 'on' : 'off')); }
   else if (k === 'v') { FLIP = !FLIP; havePrev = false; saveSettings(); toast('Flip camera: ' + (FLIP ? 'on' : 'off')); }
   else if (k === 'c') nextCamera();
