@@ -108,6 +108,33 @@
       <input type="range" id="sHopLen" min="4" max="20" step="1">
     </div>
 
+    <div id="rowBowlLanes">
+      <label>Bowling lanes (side-by-side) <kbd>N</kbd><b id="vBowlLanes"></b></label>
+      <div class="grid2" id="pBowlLanes">
+        <button data-bowllanes="1">1 lane</button><button data-bowllanes="2">2 lanes</button>
+      </div>
+    </div>
+
+    <div id="rowBowlGap">
+      <label>Space between lanes<b id="vBowlGap"></b></label>
+      <input type="range" id="sBowlGap" min="0" max="200" step="5">
+    </div>
+
+    <div id="rowBowlDots">
+      <div class="small" style="margin-top:4px;color:#6ee7d0;font-weight:600">Bowling pin dots only</div>
+      <label>Pin dots zoom<b id="vBowlDotZ"></b></label>
+      <input type="range" id="sBowlDotZ" min="30" max="250" step="1">
+      <label>Pin dots width / spread<b id="vBowlDotW"></b></label>
+      <input type="range" id="sBowlDotW" min="30" max="250" step="1">
+      <label>Pin dots size<b id="vBowlDotS"></b></label>
+      <input type="range" id="sBowlDotS" min="30" max="250" step="1">
+      <label>Pin dots move left / right<b id="vBowlDotX"></b></label>
+      <input type="range" id="sBowlDotX" min="-50" max="50" step="0.5">
+      <label>Pin dots move up / down<b id="vBowlDotY"></b></label>
+      <input type="range" id="sBowlDotY" min="-50" max="50" step="0.5">
+      <div class="row"><button id="pBowlDotReset" style="flex:1">Reset pin dots</button></div>
+    </div>
+
     <label>Zoom (whole layout) <kbd>;</kbd><kbd>'</kbd><b id="vShZ"></b></label>
     <input type="range" id="sShZ" min="30" max="250" step="1">
     <label><span id="lShW">Width / widen</span> <kbd>-</kbd><kbd>=</kbd><b id="vShW"></b></label>
@@ -310,6 +337,7 @@ const GL = (function () {
     tennis:    { name: 'Tennis Court' },
     halfcourt: { name: 'Basketball Half Court (3 arcs)' },
     hopscotch: { name: 'Hopscotch (1-2 alternating)' },
+    bowling:   { name: 'Bowling Alley (1-2 lanes)' },
     blank:     { name: 'Blank Border' }
   };
   const SPORT_KEYS = Object.keys(SPORT_METADATA);
@@ -333,6 +361,13 @@ const GL = (function () {
     hopLen: 4,
     hopTracks: 1,
     hopGap: 60,
+    bowlLanes: 2,
+    bowlGap: 45,
+    bowlDotZ: 100,
+    bowlDotW: 100,
+    bowlDotS: 100,
+    bowlDotX: 0,
+    bowlDotY: 0,
     drawTool: 'smart',
     drawColor: '#facc15',
     drawDashed: false,
@@ -615,6 +650,161 @@ const GL = (function () {
     ctx.restore();
   }
 
+  // ---------- BOWLING ALLEY (1 or 2 lanes; approach dots, foul line, chevrons, 10-pin marking dots) ----------
+  function drawSingleBowlingLane(lx, ly, lw, lh, laneIdx) {
+    const gutterW = lw * (state.shapeT / 100) * 0.14;
+    const boardX = lx + gutterW;
+    const boardW = Math.max(12, lw - gutterW * 2);
+
+    ctx.save();
+    ctx.shadowBlur = 0;
+
+    // Gutters (left & right)
+    const gutterFill = state.surfaceMode === 'floodlight' ? '#94a3b8' : '#334155';
+    ctx.fillStyle = gutterFill;
+    ctx.fillRect(lx, ly, gutterW, lh);
+    ctx.fillRect(boardX + boardW, ly, gutterW, lh);
+
+    // Wood-grain lane planks
+    const planks = 18;
+    const pw = boardW / planks;
+    for (let i = 0; i < planks; i++) {
+      if (state.surfaceMode === 'floodlight') {
+        ctx.fillStyle = i % 2 === 0 ? '#fde68a' : '#fcd34d';
+      } else {
+        ctx.fillStyle = i % 2 === 0 ? '#d9a441' : '#c68e2d';
+      }
+      ctx.fillRect(boardX + i * pw, ly, pw + 0.5, lh);
+    }
+
+    // Subtle plank seams
+    ctx.strokeStyle = 'rgba(92, 52, 8, 0.22)';
+    ctx.lineWidth = 1;
+    for (let i = 1; i < planks; i++) {
+      const px = boardX + i * pw;
+      ctx.beginPath(); ctx.moveTo(px, ly); ctx.lineTo(px, ly + lh); ctx.stroke();
+    }
+
+    // Lane outer & gutter border lines
+    setCourtStroke('#ffffff', 1.0);
+    ctx.strokeRect(lx, ly, lw, lh);
+    ctx.beginPath();
+    ctx.moveTo(boardX, ly); ctx.lineTo(boardX, ly + lh);
+    ctx.moveTo(boardX + boardW, ly); ctx.lineTo(boardX + boardW, ly + lh);
+    ctx.stroke();
+
+    // Approach dots (bottom / near end) + foul line
+    const foulY = ly + lh * 0.77;
+    const frontDotY = ly + lh * 0.845;
+    const backDotY = ly + lh * 0.935;
+    const dotCols = [-0.36, -0.22, -0.09, 0.09, 0.22, 0.36];
+    const dotColor = state.surfaceMode === 'floodlight' ? '#0f172a' : '#111827';
+
+    ctx.fillStyle = dotColor;
+    for (const cOff of dotCols) {
+      const dx = boardX + boardW * (0.5 + cOff);
+      const isCenter = Math.abs(cOff) < 0.12;
+      const r = Math.max(2.2, boardW * (isCenter ? 0.026 : 0.019));
+      ctx.beginPath(); ctx.arc(dx, frontDotY, r, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(dx, backDotY, r, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Foul line & foul-line dots
+    ctx.strokeStyle = dotColor;
+    ctx.lineWidth = Math.max(1.5, state.lineWidth * 0.45);
+    ctx.beginPath(); ctx.moveTo(boardX, foulY); ctx.lineTo(boardX + boardW, foulY); ctx.stroke();
+
+    const foulDotY = foulY - lh * 0.016;
+    for (const cOff of [-0.38, -0.31, -0.24, -0.17, -0.10, 0.10, 0.17, 0.24, 0.31, 0.38]) {
+      const dx = boardX + boardW * (0.5 + cOff);
+      ctx.beginPath(); ctx.arc(dx, foulDotY, Math.max(1.8, boardW * 0.014), 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Chevron / range-finder darts (pointing toward pins at top)
+    const dartBaseY = ly + lh * 0.65;
+    const dartSpanY = lh * 0.085;
+    const dartStepX = boardW * 0.072;
+    const dartSize = Math.max(4, boardW * 0.036);
+    const chevronColor = state.palette === 'official'
+      ? (laneIdx % 2 === 0 ? '#ef4444' : '#2563eb')
+      : resolveLineColor('#ef4444');
+
+    ctx.fillStyle = chevronColor;
+    for (let d = -3; d <= 3; d++) {
+      const absD = Math.abs(d);
+      const cxD = boardX + boardW * 0.5 + d * dartStepX;
+      const cyD = dartBaseY + absD * (dartSpanY / 3);
+      const tipY = cyD - dartSize * 1.15;
+      const baseY = cyD + dartSize * 0.55;
+      const halfW = dartSize * 0.52;
+      ctx.beginPath();
+      ctx.moveTo(cxD, tipY);
+      ctx.lineTo(cxD + halfW, baseY);
+      ctx.lineTo(cxD, baseY - dartSize * 0.28);
+      ctx.lineTo(cxD - halfW, baseY);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // 10-pin marking dots (top / far end, with independent pin-dot controls)
+    const basePinSpacingX = boardW * 0.155;
+    const basePinSpacingY = basePinSpacingX * 0.866;
+    const basePinRadius = Math.max(4, basePinSpacingX * 0.31);
+    const baseHeadPinY = ly + lh * 0.165;
+    const pinDeckCenterX = boardX + boardW * 0.5;
+    const pinDeckCenterY = baseHeadPinY - basePinSpacingY * 1.5;
+
+    const pinDotZ = (state.bowlDotZ !== undefined ? state.bowlDotZ : 100) / 100;
+    const pinDotW = (state.bowlDotW !== undefined ? state.bowlDotW : 100) / 100;
+    const pinDotS = (state.bowlDotS !== undefined ? state.bowlDotS : 100) / 100;
+    const pinDotOffX = boardW * ((state.bowlDotX || 0) / 100);
+    const pinDotOffY = lh * ((state.bowlDotY || 0) / 100);
+
+    const pinSpacingX = basePinSpacingX * pinDotZ * pinDotW;
+    const pinSpacingY = basePinSpacingY * pinDotZ;
+    const pinRadius = Math.max(1.5, basePinRadius * pinDotZ * pinDotS);
+    const headPinY = pinDeckCenterY + pinDotOffY + (baseHeadPinY - pinDeckCenterY) * pinDotZ;
+    const pinCenterX = pinDeckCenterX + pinDotOffX;
+    const pinStroke = state.surfaceMode === 'floodlight' ? '#1e293b' : 'rgba(15, 23, 42, 0.55)';
+
+    for (let row = 0; row < 4; row++) {
+      const countInRow = row + 1;
+      const py = headPinY - row * pinSpacingY;
+      for (let col = 0; col < countInRow; col++) {
+        const px = pinCenterX + (col - (countInRow - 1) * 0.5) * pinSpacingX;
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.28)';
+        ctx.shadowBlur = 4;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(px, py, pinRadius, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = pinStroke;
+        ctx.lineWidth = Math.max(1.2, state.lineWidth * 0.28);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  function drawBowling() {
+    const lanes = clamp(Math.round(state.bowlLanes || 2), 1, 2);
+    const gapRatio = Math.max(0, (state.bowlGap !== undefined ? state.bowlGap : 45) / 100);
+    const baseAspect = lanes === 1 ? 0.24 : 0.54;
+    const { x, y, w, h } = getCourtRect(baseAspect, 0.96);
+
+    if (lanes === 1) {
+      drawSingleBowlingLane(x, y, w, h, 0);
+      return;
+    }
+
+    const singleW = w / (2 + gapRatio);
+    const gapPx = singleW * gapRatio;
+    drawSingleBowlingLane(x, y, singleW, h, 0);
+    drawSingleBowlingLane(x + singleW + gapPx, y, singleW, h, 1);
+  }
+
   // ---------- BLANK: border only ----------
   function drawBlank() {
     const { x, y, w, h } = getCourtRect(94 / 50, 1.0);
@@ -641,6 +831,7 @@ const GL = (function () {
       case 'tennis': drawTennis(); break;
       case 'halfcourt': drawHalfCourt(); break;
       case 'hopscotch': drawHopscotch(); break;
+      case 'bowling': drawBowling(); break;
       case 'blank': drawBlank(); break;
     }
   }
@@ -818,9 +1009,14 @@ const COURTS = ['kart', 'kartoval'].concat(GL.SPORT_KEYS);
 const COURT_NAMES = Object.assign({ kart: 'Kart Track (arch)', kartoval: 'Kart Track (oval)' },
   Object.fromEntries(GL.SPORT_KEYS.map(k => [k, GL.SPORT_METADATA[k].name])));
 const COURT_BOX = {
-  soccer: [2, 1], track: [1.95, 1], tennis: [78 / 36, 1], halfcourt: [50 / 47, 1], hopscotch: [2.5, 0.7], blank: [94 / 50, 1]
+  soccer: [2, 1], track: [1.95, 1], tennis: [78 / 36, 1], halfcourt: [50 / 47, 1],
+  hopscotch: [2.5, 0.7], bowling: [0.54, 0.96], blank: [94 / 50, 1]
 };
-const SHAPE_DEFAULT = () => ({ w: 100, h: 100, t: 100, x: 0, y: 0, z: 100, n: 3, ty: 0, tp: 0, o: 0, len: 4, htracks: 1, hgap: 60 });
+const SHAPE_DEFAULT = () => ({
+  w: 100, h: 100, t: 100, x: 0, y: 0, z: 100, n: 3, ty: 0, tp: 0, o: 0,
+  len: 4, htracks: 1, hgap: 60, blanes: 2, bgap: 45,
+  bdz: 100, bdw: 100, bds: 100, bdx: 0, bdy: 0
+});
 let SHAPES = (saved.shapes && typeof saved.shapes === 'object') ? saved.shapes : {};
 function curShape() {
   if (!SHAPES[COURT]) SHAPES[COURT] = SHAPE_DEFAULT();
@@ -835,6 +1031,13 @@ function applyShape() {
   GS.hopLen = clamp(Math.round(s.len || 4), 4, 20);
   GS.hopTracks = clamp(Math.round(s.htracks || 1), 1, 3);
   GS.hopGap = clamp(s.hgap !== undefined ? s.hgap : 60, 0, 200);
+  GS.bowlLanes = clamp(Math.round(s.blanes || 2), 1, 2);
+  GS.bowlGap = clamp(s.bgap !== undefined ? s.bgap : 45, 0, 200);
+  GS.bowlDotZ = clamp(s.bdz !== undefined ? s.bdz : 100, 30, 250);
+  GS.bowlDotW = clamp(s.bdw !== undefined ? s.bdw : 100, 30, 250);
+  GS.bowlDotS = clamp(s.bds !== undefined ? s.bds : 100, 30, 250);
+  GS.bowlDotX = clamp(s.bdx !== undefined ? s.bdx : 0, -50, 50);
+  GS.bowlDotY = clamp(s.bdy !== undefined ? s.bdy : 0, -50, 50);
 }
 
 /* =====================================================================
@@ -1966,6 +2169,20 @@ function setHopLen(n) {
   resize(); saveSettings(); syncUI();
 }
 
+function setBowlLanes(n) {
+  if (COURT !== 'bowling') { toast('Bowling lane count is for the Bowling Alley layout (press T to switch)', 3200); return; }
+  curShape().blanes = clamp(Math.round(n), 1, 2);
+  resize(); saveSettings(); syncUI();
+  const m = curShape().blanes;
+  toast(m === 1 ? 'Bowling: 1 lane' : 'Bowling: 2 lanes side-by-side', 1800);
+}
+
+function setBowlGap(v) {
+  if (COURT !== 'bowling') return;
+  curShape().bgap = clamp(Math.round(v), 0, 200);
+  resize(); saveSettings(); syncUI();
+}
+
 function setPalette(p) { GS.palette = p; repaint(); toast('Line colour: ' + GL.PALETTE_NAMES[p]); }
 function cyclePalette() {
   const o = ['official', 'white', 'yellow', 'cyan', 'green', 'orange'];
@@ -2040,7 +2257,7 @@ function syncUI() {
   $('sShY').value = sh.y; $('vShY').textContent = (sh.y > 0 ? '+' : '') + sh.y + '%';
   $('sTy').value = sh.ty; $('vTy').textContent = (sh.ty > 0 ? '+' : '') + sh.ty + '°';
   $('sTp').value = sh.tp; $('vTp').textContent = (sh.tp > 0 ? '+' : '') + sh.tp + '°';
-  const tLabel = { kart: 'Track width', kartoval: 'Track width', track: 'Track width (all lanes together)', hopscotch: 'Box size', halfcourt: 'Closer-arc spacing' }[COURT];
+  const tLabel = { kart: 'Track width', kartoval: 'Track width', track: 'Track width (all lanes together)', hopscotch: 'Box size', bowling: 'Gutter width', halfcourt: 'Closer-arc spacing' }[COURT];
   $('rowShT').style.display = tLabel ? 'block' : 'none';
   if (tLabel) $('lShT').textContent = tLabel;
   $('lShW').textContent = isKart() ? 'Arch span (narrow ↔ wide)' : 'Width / widen';
@@ -2068,6 +2285,28 @@ function syncUI() {
   const hopN = clamp(Math.round(sh.len || 4), 4, 20);
   $('sHopLen').value = hopN;
   $('vHopLen').textContent = ` ${hopN} rows`;
+
+  const bowlTrk = clamp(Math.round(sh.blanes || 2), 1, 2);
+  $('rowBowlLanes').style.display = COURT === 'bowling' ? 'block' : 'none';
+  $('vBowlLanes').textContent = ' ' + bowlTrk;
+  document.querySelectorAll('#pBowlLanes button').forEach(b => b.classList.toggle('on', +b.dataset.bowllanes === bowlTrk));
+
+  const bowlGp = clamp(sh.bgap !== undefined ? sh.bgap : 45, 0, 200);
+  $('rowBowlGap').style.display = (COURT === 'bowling' && bowlTrk > 1) ? 'block' : 'none';
+  $('sBowlGap').value = bowlGp;
+  $('vBowlGap').textContent = ` ${bowlGp}%`;
+
+  $('rowBowlDots').style.display = COURT === 'bowling' ? 'block' : 'none';
+  const bdz = clamp(sh.bdz !== undefined ? sh.bdz : 100, 30, 250);
+  const bdw = clamp(sh.bdw !== undefined ? sh.bdw : 100, 30, 250);
+  const bds = clamp(sh.bds !== undefined ? sh.bds : 100, 30, 250);
+  const bdx = clamp(sh.bdx !== undefined ? sh.bdx : 0, -50, 50);
+  const bdy = clamp(sh.bdy !== undefined ? sh.bdy : 0, -50, 50);
+  $('sBowlDotZ').value = bdz; $('vBowlDotZ').textContent = bdz + '%';
+  $('sBowlDotW').value = bdw; $('vBowlDotW').textContent = bdw + '%';
+  $('sBowlDotS').value = bds; $('vBowlDotS').textContent = bds + '%';
+  $('sBowlDotX').value = bdx; $('vBowlDotX').textContent = (bdx > 0 ? '+' : '') + bdx + '%';
+  $('sBowlDotY').value = bdy; $('vBowlDotY').textContent = (bdy > 0 ? '+' : '') + bdy + '%';
 
   $('pPalName').textContent = GL.PALETTE_NAMES[GS.palette];
   document.querySelectorAll('#pPalette button').forEach(b => b.classList.toggle('on', b.dataset.palette === GS.palette));
@@ -2111,6 +2350,17 @@ function syncUI() {
     el.addEventListener('input', () => { curShape()[key] = parseFloat(el.value); resize(); saveSettings(); syncUI(); });
     el.addEventListener('change', () => el.blur());
   });
+  [['sBowlDotZ', 'bdz'], ['sBowlDotW', 'bdw'], ['sBowlDotS', 'bds'], ['sBowlDotX', 'bdx'], ['sBowlDotY', 'bdy']].forEach(([id, key]) => {
+    const el = $(id);
+    el.addEventListener('input', () => { curShape()[key] = parseFloat(el.value); resize(); saveSettings(); syncUI(); });
+    el.addEventListener('change', () => el.blur());
+  });
+  $('pBowlDotReset').addEventListener('click', () => {
+    const s = curShape();
+    s.bdz = 100; s.bdw = 100; s.bds = 100; s.bdx = 0; s.bdy = 0;
+    resize(); saveSettings(); syncUI(); toast('Bowling pin dots reset');
+  });
+
   const hopEl = $('sHopLen');
   hopEl.addEventListener('input', () => setHopLen(parseFloat(hopEl.value)));
   hopEl.addEventListener('change', () => hopEl.blur());
@@ -2119,6 +2369,11 @@ function syncUI() {
   hopGapEl.addEventListener('input', () => setHopGap(parseFloat(hopGapEl.value)));
   hopGapEl.addEventListener('change', () => hopGapEl.blur());
 
+  const bowlGapEl = $('sBowlGap');
+  bowlGapEl.addEventListener('input', () => setBowlGap(parseFloat(bowlGapEl.value)));
+  bowlGapEl.addEventListener('change', () => bowlGapEl.blur());
+
+  document.querySelectorAll('#pBowlLanes button').forEach(b => b.addEventListener('click', () => setBowlLanes(+b.dataset.bowllanes)));
   document.querySelectorAll('#pHopTracks button').forEach(b => b.addEventListener('click', () => setHopTracks(+b.dataset.hoptracks)));
   document.querySelectorAll('#pLanes button').forEach(b => b.addEventListener('click', () => setLanes(+b.dataset.lanes)));
   document.querySelectorAll('#pHoop button').forEach(b => b.addEventListener('click', () => setHoop(+b.dataset.hoop)));
@@ -2246,7 +2501,8 @@ window.addEventListener('keydown', e => {
   else if (k === 'n') {
     if (COURT === 'track') setLanes(curShape().n % 3 + 1);
     else if (COURT === 'hopscotch') setHopTracks((curShape().htracks || 1) % 3 + 1);
-    else toast('Lanes / tracks is for Running Track or Hopscotch (press T to switch)', 3200);
+    else if (COURT === 'bowling') setBowlLanes((curShape().blanes || 2) % 2 + 1);
+    else toast('Lanes / tracks is for Running Track, Hopscotch, or Bowling (press T to switch)', 3200);
   }
   else if (k === 'o') { if (COURT === 'halfcourt') setHoop(curShape().o ? 0 : 1); else toast('Hoop end is for the Basketball Half Court layout (press T to switch)', 3200); }
   else if (e.key === ';') nudgeZoom(-2);
