@@ -801,21 +801,6 @@ const GL = (function () {
       drawSingleHorizontalBowlingLane(x, y, w, singleH, 0);
       drawSingleHorizontalBowlingLane(x, y + singleH + gapPx, w, singleH, 1);
     }
-
-    // Dashed split guide down the centre when spanning 2 projectors (matches sketch)
-    if (state.projCount === 2) {
-      ctx.save();
-      ctx.shadowBlur = 0;
-      ctx.strokeStyle = 'rgba(248, 113, 113, 0.65)';
-      ctx.lineWidth = Math.max(2, state.lineWidth * 0.6);
-      ctx.setLineDash([14, 12]);
-      const midX = x + w * 0.5;
-      ctx.beginPath();
-      ctx.moveTo(midX, Math.max(0, y - h * 0.14));
-      ctx.lineTo(midX, Math.min(state.virtualH, y + h + h * 0.14));
-      ctx.stroke();
-      ctx.restore();
-    }
   }
 
   // ---------- BLANK: border only ----------
