@@ -45,6 +45,7 @@
   #panel input[type=range] { width: 100%; margin: 0 0 8px; accent-color: #3ce0aa; }
   #panel .small { color: #94a3b8; font-size: 11px; margin: 0 0 6px; }
   #panel .chk { display: flex; align-items: center; gap: 5px; color: #cbd5e1; margin-right: 8px; }
+  #panel input[type=text] { width: 100%; font: inherit; color: #fff; background: rgba(255,255,255,.09); border: 1px solid rgba(60,220,170,.5); border-radius: 8px; padding: 7px 8px; margin: 0 0 6px; cursor: text; }
   #panel kbd { background: rgba(255,255,255,.12); border-radius: 4px; padding: 0 4px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10px; }
 </style>
 </head>
@@ -149,6 +150,19 @@
       <label><span id="lShT">Track width</span><b id="vShT"></b></label>
       <input type="range" id="sShT" min="30" max="220" step="1">
     </div>
+    <div id="rowCircle">
+      <div class="small" style="margin-top:4px;color:#39ff14;font-weight:600">Middle circle only (tune it to a perfect circle)</div>
+      <label>Circle stretch X (width)<b id="vCirX"></b></label>
+      <input type="range" id="sCirX" min="40" max="200" step="0.5">
+      <label>Circle stretch Y (height)<b id="vCirY"></b></label>
+      <input type="range" id="sCirY" min="40" max="200" step="0.5">
+      <div class="row"><button id="pCirReset" style="flex:1">Reset circle</button></div>
+    </div>
+    <div id="rowCurve">
+      <div class="small" style="margin-top:4px;color:#39ff14;font-weight:600">Running track curves only</div>
+      <label>Curve width (match the straights)<b id="vCrv"></b></label>
+      <input type="range" id="sCrv" min="50" max="250" step="1">
+    </div>
     <label>Move left / right<b id="vShX"></b></label>
     <input type="range" id="sShX" min="-50" max="50" step="0.5">
     <label>Move up / down<b id="vShY"></b></label>
@@ -231,6 +245,10 @@
     <h4>Pickups <kbd>K</kbd></h4>
     <div class="row"><button id="pSpot" style="flex:1">Place pickups: OFF</button><button id="pClearSpots">Clear mine</button></div>
     <div class="small">With this on, click the floor to add a pickup; click one again to remove it.</div>
+    <div class="grid2" id="pSpotType">
+      <button data-spottype="icon">Mushroom / gift</button><button data-spottype="text">Type text</button>
+    </div>
+    <input type="text" id="pSpotText" maxlength="24" placeholder="Type a name or word, press Enter, then click the floor" autocomplete="off" spellcheck="false">
     <label>Auto pickups<b id="vPickN"></b></label>
     <div class="row"><input type="range" id="sPickN" min="0" max="30" step="1" style="margin:0"><button id="pPickAuto">Auto</button></div>
     <label>Pickup size<b id="vItem"></b></label>
@@ -369,6 +387,9 @@ const GL = (function () {
     bowlDotSY: 100,
     bowlDotX: 0,
     bowlDotY: 0,
+    cirX: 100,
+    cirY: 100,
+    crv: 100,
     drawTool: 'smart',
     drawColor: '#facc15',
     drawDashed: false,
@@ -465,11 +486,21 @@ const GL = (function () {
     ctx.save();
     setCourtStroke('#39ff14', 1.1);
     ctx.strokeRect(x, y, w, h);
+    // halfway line, top to bottom
     ctx.beginPath(); ctx.moveTo(cx, y); ctx.lineTo(cx, y + h); ctx.stroke();
-    ctx.beginPath(); ctx.arc(cx, cy, Math.min(w, h) * 0.18, 0, Math.PI * 2); ctx.stroke();
+    // middle circle with independent X / Y stretch
+    const r = Math.min(w, h) * 0.18;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, Math.max(2, r * state.cirX / 100), Math.max(2, r * state.cirY / 100), 0, 0, Math.PI * 2);
+    ctx.stroke();
     const boxD = w * 0.14, boxW = h * 0.52;
     ctx.strokeRect(x, cy - boxW / 2, boxD, boxW);
     ctx.strokeRect(x + w - boxD, cy - boxW / 2, boxD, boxW);
+    // dashed penalty-shot lines: halfway between each goal line and the halfway line, full height
+    setCourtStroke('#ffffff', 1.0, [10, 8]);
+    for (const lx of [x + w * 0.25, x + w * 0.75]) {
+      ctx.beginPath(); ctx.moveTo(lx, y); ctx.lineTo(lx, y + h); ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -477,7 +508,9 @@ const GL = (function () {
     const lanes = clamp(Math.round(state.lanes || 3), 1, 3);
     const { w, h, cx, cy } = getCourtRect(1.95, 1.0);
     const outerR = h * 0.5;
-    const straightHalf = Math.max(20, (w - h) * 0.5);
+    // multi-projector stretch lengthens only the straights, so the curves keep their true shape
+    const straightHalf = Math.max(20, (w * stretchX - h) * 0.5);
+    const crv = (state.crv !== undefined ? state.crv : 100) / 100;
     const laneWidth = Math.min(outerR / lanes * 0.98, (outerR * 0.42 / lanes) * (state.shapeT / 100));
     ctx.save();
     for (let i = 0; i <= lanes; i++) {
@@ -487,9 +520,10 @@ const GL = (function () {
       ctx.beginPath();
       ctx.moveTo(cx - straightHalf, cy - r);
       ctx.lineTo(cx + straightHalf, cy - r);
-      ctx.arc(cx + straightHalf, cy, r, -Math.PI * 0.5, Math.PI * 0.5);
+      const rxe = Math.max(2, outerR - i * laneWidth * crv);
+      ctx.ellipse(cx + straightHalf, cy, rxe, r, 0, -Math.PI * 0.5, Math.PI * 0.5);
       ctx.lineTo(cx - straightHalf, cy + r);
-      ctx.arc(cx - straightHalf, cy, r, Math.PI * 0.5, Math.PI * 1.5);
+      ctx.ellipse(cx - straightHalf, cy, rxe, r, 0, Math.PI * 0.5, Math.PI * 1.5);
       ctx.closePath();
       ctx.stroke();
     }
@@ -527,94 +561,63 @@ const GL = (function () {
     ctx.restore();
   }
 
-  // ---------- BASKETBALL HALF COURT (smooth oval arcs + neon green styling) ----------
+  // ---------- BASKETBALL HALF COURT: border hugging 3 big D arcs + free-throw circle ----------
   function drawHalfCourt() {
     const { x, y, w, h, cx } = getCourtRect(50 / 47, 1.0);
-    const sx = w / 50, sy = h / 47;
-    const d = state.shapeO >= 1 ? -1 : 1;
+    const d = state.shapeO >= 1 ? -1 : 1;           // 1 = hoop end at bottom, -1 = at top
     const baseY = d === 1 ? y + h : y;
-    const X = f => cx + f * sx;
-    const Y = f => baseY - d * f * sy;
-    const HOOP = 5.25;
-    const hx = X(0), hy = Y(HOOP);
+    const farY = d === 1 ? y : y + h;
     const PI = Math.PI;
-    const awayStart = d === 1 ? -PI : 0;
-
-    ctx.save();
-
     const k = Math.max(0.3, state.shapeT / 100);
-    const widthBoost = Math.max(1.0, state.shapeW / 100);
-    const R3 = 23.75;
-    const arcs = [
-      { r: R3,                      c: '#39ff14', m: 1.25, sideOffset: 22.0 * Math.min(1.12, 0.95 + (widthBoost - 1) * 0.15) },
-      { r: Math.max(6, R3 - 4 * k), c: '#39ff14', m: 1.1,  sideOffset: 17.5 * Math.min(1.12, 0.95 + (widthBoost - 1) * 0.15) },
-      { r: Math.max(6, R3 - 8 * k), c: '#39ff14', m: 1.1,  sideOffset: 13.0 * Math.min(1.12, 0.95 + (widthBoost - 1) * 0.15) }
-    ];
+    const m = Math.min(w, h);
+    const pad = m * 0.03;                            // gap: border -> outer D
+    const step = m * 0.055 * k;                      // gap between the D arcs
 
     ctx.save();
-    traceOutwardOnly(() => {
-      const keyTopY = Math.min(baseY, Y(19));
-      const keyH = Math.abs(Y(19) - baseY);
-      ctx.rect(X(-8), keyTopY, 16 * sx, keyH);
-      ctx.moveTo(hx + 4 * sx, hy);
-      ctx.ellipse(hx, hy, 4 * sx, 4 * sy, 0, 0, PI * 2);
-      ctx.moveTo(X(0) + 6 * sx, Y(19));
-      ctx.ellipse(X(0), Y(19), 6 * sx, 6 * sy, 0, 0, PI * 2);
-    });
-    ctx.clip('evenodd');
-
     setCourtStroke('#39ff14', 1.0);
     ctx.strokeRect(x, y, w, h);
 
-    for (const a of arcs) {
-      const xs = Math.min(a.r * 0.95, a.sideOffset);
-      const rxPx = a.r * sx;
-      const ryPx = Math.max(Math.abs(Y(a.r + HOOP) - baseY), a.r * sy * 0.92);
-
-      const startX = X(-xs);
-      const endX = X(xs);
-      const startY = Y(0);
-      const peakY = hy - d * ryPx;
-      const cp1x = startX;
-      const cp1y = peakY + (startY - peakY) * 0.22;
-      const cp2x = hx - rxPx * 0.65;
-      const cp2y = peakY;
-
-      const cp3x = hx + rxPx * 0.65;
-      const cp3y = peakY;
-      const cp4x = endX;
-      const cp4y = peakY + (startY - peakY) * 0.22;
-
-      setCourtStroke(a.c, a.m);
+    for (let i = 0; i < 3; i++) {
+      const ins = pad + i * step;
+      const xL = x + ins, xR = x + w - ins;
+      const rx = Math.max(4, (xR - xL) / 2);
+      const tipY = farY + d * ins;                   // far point of this D
+      const total = Math.abs(baseY - tipY);
+      const ry = Math.max(4, total * 0.75);
+      const yc = tipY + d * ry;
+      setCourtStroke('#39ff14', i === 0 ? 1.25 : 1.1);
       ctx.beginPath();
-      ctx.moveTo(startX, startY);
-      ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, hx, peakY);
-      ctx.bezierCurveTo(cp3x, cp3y, cp4x, cp4y, endX, startY);
+      ctx.moveTo(xL, baseY);
+      ctx.lineTo(xL, yc);
+      ctx.ellipse(cx, yc, rx, ry, 0, PI, d === 1 ? 2 * PI : 0, d === -1);
+      ctx.lineTo(xR, baseY);
       ctx.stroke();
     }
-    ctx.restore();
 
+    // middle (free-throw) circle with independent X / Y stretch
+    const r = h * 6 / 47;
+    const ccy = baseY - d * h * (19 / 47);
     setCourtStroke('#39ff14', 1.0);
     ctx.beginPath();
-    ctx.moveTo(X(-8), Y(0)); ctx.lineTo(X(-8), Y(19)); ctx.lineTo(X(8), Y(19)); ctx.lineTo(X(8), Y(0));
+    ctx.ellipse(cx, ccy, Math.max(2, r * state.cirX / 100), Math.max(2, r * state.cirY / 100), 0, 0, PI * 2);
     ctx.stroke();
-    ctx.beginPath(); ctx.ellipse(X(0), Y(19), 6 * sx, 6 * sy, 0, awayStart, awayStart + PI); ctx.stroke();
-    setCourtStroke('#39ff14', 0.85, [7, 7]);
-    ctx.beginPath(); ctx.ellipse(X(0), Y(19), 6 * sx, 6 * sy, 0, awayStart + PI, awayStart + 2 * PI); ctx.stroke();
 
-    setCourtStroke('#39ff14', 0.95);
-    ctx.beginPath(); ctx.ellipse(hx, hy, 4 * sx, 4 * sy, 0, awayStart, awayStart + PI); ctx.stroke();
+    // lane box: top line through the circle centre, two sides down to the baseline, with hash marks
+    const kx = w * 8 / 50;
+    setCourtStroke('#39ff14', 1.0);
     ctx.beginPath();
-    ctx.moveTo(X(-4), Y(0)); ctx.lineTo(X(-4), Y(HOOP));
-    ctx.moveTo(X(4), Y(0)); ctx.lineTo(X(4), Y(HOOP));
+    ctx.moveTo(cx - kx, baseY); ctx.lineTo(cx - kx, ccy);
+    ctx.lineTo(cx + kx, ccy); ctx.lineTo(cx + kx, baseY);
     ctx.stroke();
-
-    setCourtStroke('#ffffff', 1.8);
-    ctx.beginPath(); ctx.moveTo(X(-3), Y(4)); ctx.lineTo(X(3), Y(4)); ctx.stroke();
-    setCourtStroke('#39ff14', 1.25);
-    ctx.beginPath(); ctx.moveTo(X(0), Y(4)); ctx.lineTo(X(0), Y(HOOP - 0.75)); ctx.stroke();
-    ctx.beginPath(); ctx.ellipse(hx, hy, 0.75 * sx, 0.75 * sy, 0, 0, PI * 2); ctx.stroke();
-
+    const len = Math.abs(baseY - ccy), tk = w * 0.022;
+    ctx.beginPath();
+    for (const f of [0.5, 0.8]) {
+      const ty = ccy + d * len * f;
+      ctx.moveTo(cx - kx - tk, ty); ctx.lineTo(cx - kx + tk, ty);
+      ctx.moveTo(cx + kx - tk, ty); ctx.lineTo(cx + kx + tk, ty);
+    }
+    ctx.moveTo(cx, ccy - tk); ctx.lineTo(cx, ccy + tk);   // centre mark on the top line
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -799,7 +802,7 @@ const GL = (function () {
   let stretchX = 1;
   function setStretch(v) { stretchX = v; }
   function drawCourt(key) {
-    if (stretchX === 1) { drawCourtRaw(key); return; }
+    if (stretchX === 1 || key === 'track') { drawCourtRaw(key); return; }
     const cx = state.virtualW * 0.5;
     ctx.save();
     ctx.translate(cx, 0); ctx.scale(stretchX, 1); ctx.translate(-cx, 0);
@@ -996,7 +999,7 @@ const COURT_BOX = {
 const SHAPE_DEFAULT = () => ({
   w: 100, h: 100, t: 100, x: 0, y: 0, z: 100, n: 3, ty: 0, tp: 0, o: 0,
   len: 4, htracks: 1, hgap: 60, blanes: 2, bgap: 45,
-  bdz: 100, bdw: 100, bds: 100, bdsx: 100, bdsy: 100, bdx: 0, bdy: 0
+  bdz: 100, bdw: 100, bds: 100, bdsx: 100, bdsy: 100, bdx: 0, bdy: 0, cirx: 100, ciry: 100, crv: 100
 });
 let SHAPES = (saved.shapes && typeof saved.shapes === 'object') ? saved.shapes : {};
 function curShape() {
@@ -1021,6 +1024,9 @@ function applyShape() {
   GS.bowlDotSY = clamp(s.bdsy !== undefined ? s.bdsy : 100, 30, 250);
   GS.bowlDotX = clamp(s.bdx !== undefined ? s.bdx : 0, -50, 50);
   GS.bowlDotY = clamp(s.bdy !== undefined ? s.bdy : 0, -50, 50);
+  GS.cirX = clamp(s.cirx !== undefined ? s.cirx : 100, 40, 200);
+  GS.cirY = clamp(s.ciry !== undefined ? s.ciry : 100, 40, 200);
+  GS.crv = clamp(s.crv !== undefined ? s.crv : 100, 50, 250);
 }
 
 const TILT = { yaw: 0, pitch: 0, px: 0, py: 0, f: 1 };
@@ -1119,6 +1125,9 @@ let PICKN = q.has('pickups') ? parseInt(q.get('pickups'), 10) : (saved.pickn !==
 if (PICKN !== null && isNaN(PICKN)) PICKN = null;
 let ITEMSIZE = clamp(parseFloat(pick('itemsize', 1)) || 1, 0.5, 2);
 let SPOTS = Array.isArray(saved.spots) ? saved.spots : [];
+let SPOTTYPE = saved.spottype === 'text' ? 'text' : 'icon';
+let SPOTTEXT = typeof saved.spottext === 'string' ? saved.spottext : '';
+const textHalfW = it => geo.tw * 0.34 * ITEMSIZE * 1.4 * 0.3 * it.txt.length;
 let drawMode = false, spotMode = false;
 
 (function loadStudioState() {
@@ -1144,7 +1153,7 @@ function saveSettings() {
       v: 3, sparkles: SPARKLES ? 1 : 0, mirror: MIRROR ? 1 : 0, flip: FLIP ? 1 : 0,
       sens: SENS, rot: ROT, camrot: CAMROT, gap: GAP, gapg: GAPG, zoom: CAMZOOM, camx: CAMX, camy: CAMY,
       zone: ZONE, pmode: PMODE, minArea: MINAREA, total: TOTAL, unit: UNIT, stretch: STRETCH ? 1 : 0,
-      court: COURT, lumen: LUMEN, pickn: PICKN, itemsize: ITEMSIZE, spots: SPOTS, shapes: SHAPES,
+      court: COURT, lumen: LUMEN, pickn: PICKN, itemsize: ITEMSIZE, spots: SPOTS, spottype: SPOTTYPE, spottext: SPOTTEXT, shapes: SHAPES,
       palette: GS.palette, lineWidth: GS.lineWidth, lineGlow: GS.lineGlow, courtScale: GS.courtScale,
       surfaceMode: GS.surfaceMode, drawTool: GS.drawTool, drawColor: GS.drawColor, drawDashed: GS.drawDashed,
       drawArrow: GS.drawArrow, angleSnap: GS.angleSnap, lines: GS.drawnLines
@@ -1425,7 +1434,7 @@ function buildItems() {
     const p = tiltPt(s.nx * W, s.ny * H);
     const lx = p.x - offset;
     if (!inView(lx)) return;
-    items.push({ x: lx, y: p.y, kind: i % 2, hue: HUES[(i + 3) % HUES.length], phase: i * 1.7, alive: true, grow: 1, custom: true });
+    items.push({ x: lx, y: p.y, kind: i % 2, hue: HUES[(i + 3) % HUES.length], phase: i * 1.7, alive: true, grow: 1, custom: true, txt: s.txt || null });
   });
 }
 let clearedAt = 0;
@@ -1743,9 +1752,15 @@ window.addEventListener('pointerdown', e => {
   }
   if (spotMode) {
     const w = worldOf(e);
-    const hit = SPOTS.findIndex(s => Math.hypot(s.nx * W - w.x, s.ny * H - w.y) < geo.tw * 0.45 * ITEMSIZE);
+    const hit = SPOTS.findIndex(s => Math.hypot(s.nx * W - w.x, s.ny * H - w.y) < Math.max(geo.tw * 0.45 * ITEMSIZE, s.txt ? textHalfW(s) : 0));
     if (hit >= 0) SPOTS.splice(hit, 1);
-    else SPOTS.push({ nx: clamp(w.x / W, 0, 1), ny: clamp(w.y / H, 0, 1) });
+    else {
+      const t = SPOTTEXT.trim();
+      if (SPOTTYPE === 'text' && !t) { toast('Type a name in the Pickups box first (Tab opens the panel)', 3000); return; }
+      const sp = { nx: clamp(w.x / W, 0, 1), ny: clamp(w.y / H, 0, 1) };
+      if (SPOTTYPE === 'text') sp.txt = t;
+      SPOTS.push(sp);
+    }
     saveSettings();
     buildItems();
     syncUI();
@@ -1829,7 +1844,18 @@ function drawItem(it, tm) {
   ctx.lineWidth = s * 0.09;
   ctx.strokeStyle = '#ffffff';
 
-  if (it.kind === 0) {
+  if (it.txt) {
+    const fs = s * 1.4;
+    ctx.font = `800 ${fs}px ui-rounded, "SF Pro Rounded", "Segoe UI", system-ui, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    ctx.lineWidth = fs * 0.16;
+    ctx.strokeStyle = hsl(it.hue, 50, 1);
+    ctx.shadowColor = hsl(it.hue, 60, 1); ctx.shadowBlur = fs * 0.45;
+    ctx.strokeText(it.txt, 0, 0);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(it.txt, 0, 0);
+  } else if (it.kind === 0) {
     ctx.fillStyle = '#ffffff';
     ctx.beginPath(); ctx.roundRect(-s * 0.22, -s * 0.05, s * 0.44, s * 0.6, s * 0.15); ctx.fill();
     ctx.fillStyle = hsl(it.hue, 55, 1);
@@ -1936,9 +1962,10 @@ function frame(now) {
   const r = geo.tw * 0.5 * ITEMSIZE;
   for (const it of items) {
     if (!it.alive) continue;
-    if (camOK && !drawMode && camHits(it, r) > 0) collect(it);
-    else if (!drawMode && !spotMode && mouse && Math.hypot(mouse.x - it.x, mouse.y - it.y) < r * 0.8) collect(it);
-    else if (demoPt && Math.hypot(demoPt.x - it.x, demoPt.y - it.y) < r * 0.8) collect(it);
+    const rr = it.txt ? Math.max(r, textHalfW(it) * 0.9) : r;
+    if (camOK && !drawMode && camHits(it, rr) > 0) collect(it);
+    else if (!drawMode && !spotMode && mouse && Math.hypot(mouse.x - it.x, mouse.y - it.y) < rr * 0.8) collect(it);
+    else if (demoPt && Math.hypot(demoPt.x - it.x, demoPt.y - it.y) < rr * 0.8) collect(it);
   }
   if (items.length && !items.some(i => i.alive) && now - clearedAt > RESPAWN_MS) reviveAll();
   for (const it of items) if (it.alive && it.grow < 1) it.grow += dt * 1.3;
@@ -1995,7 +2022,7 @@ function frame(now) {
     ctx.setLineDash([6, 6]);
     ctx.strokeStyle = 'rgba(255,255,255,0.7)';
     for (const it of items) if (it.custom) {
-      ctx.beginPath(); ctx.arc(it.x, it.y, geo.tw * 0.5 * ITEMSIZE, 0, 6.283); ctx.stroke();
+      ctx.beginPath(); ctx.arc(it.x, it.y, it.txt ? Math.max(geo.tw * 0.5 * ITEMSIZE, textHalfW(it)) : geo.tw * 0.5 * ITEMSIZE, 0, 6.283); ctx.stroke();
     }
     ctx.restore();
   }
@@ -2200,6 +2227,11 @@ function syncUI() {
   $('lShW').textContent = isKart() ? 'Arch span (narrow ↔ wide)' : 'Width / widen';
   $('lShH').textContent = isKart() ? 'Arch height' : 'Height';
 
+  $('rowCircle').style.display = (COURT === 'soccer' || COURT === 'halfcourt') ? 'block' : 'none';
+  $('sCirX').value = sh.cirx; $('vCirX').textContent = ' ' + sh.cirx + '%';
+  $('sCirY').value = sh.ciry; $('vCirY').textContent = ' ' + sh.ciry + '%';
+  $('rowCurve').style.display = COURT === 'track' ? 'block' : 'none';
+  $('sCrv').value = sh.crv; $('vCrv').textContent = ' ' + sh.crv + '%';
   $('rowHoop').style.display = COURT === 'halfcourt' ? 'block' : 'none';
   $('vHoop').textContent = sh.o ? ' top' : ' bottom';
   document.querySelectorAll('#pHoop button').forEach(b => b.classList.toggle('on', +b.dataset.hoop === (sh.o ? 1 : 0)));
@@ -2272,6 +2304,9 @@ function syncUI() {
 
   $('pSpot').textContent = `Place pickups: ${spotMode ? 'ON' : 'OFF'}` + (SPOTS.length ? ` (${SPOTS.length})` : '');
   $('pSpot').classList.toggle('on', spotMode);
+  document.querySelectorAll('#pSpotType button').forEach(b => b.classList.toggle('on', b.dataset.spottype === SPOTTYPE));
+  $('pSpotText').style.display = SPOTTYPE === 'text' ? 'block' : 'none';
+  if (document.activeElement !== $('pSpotText') && $('pSpotText').value !== SPOTTEXT) $('pSpotText').value = SPOTTEXT;
   const defaultN = isKart() ? (OVAL ? 14 : 10) : 10;
   $('sPickN').value = PICKN !== null ? PICKN : defaultN;
   $('vPickN').textContent = PICKN !== null ? String(PICKN) : 'auto (' + defaultN + ')';
@@ -2286,7 +2321,7 @@ function syncUI() {
   $('pNext').addEventListener('click', () => stepCourt(1));
   $('pClose').addEventListener('click', () => togglePanel(false));
 
-  [['sShZ', 'z'], ['sShW', 'w'], ['sShH', 'h'], ['sShT', 't'], ['sShX', 'x'], ['sShY', 'y'], ['sTy', 'ty'], ['sTp', 'tp']].forEach(([id, key]) => {
+  [['sShZ', 'z'], ['sShW', 'w'], ['sShH', 'h'], ['sShT', 't'], ['sShX', 'x'], ['sShY', 'y'], ['sTy', 'ty'], ['sTp', 'tp'], ['sCirX', 'cirx'], ['sCirY', 'ciry'], ['sCrv', 'crv']].forEach(([id, key]) => {
     const el = $(id);
     el.addEventListener('input', () => { curShape()[key] = parseFloat(el.value); resize(); saveSettings(); syncUI(); });
     el.addEventListener('change', () => el.blur());
@@ -2318,6 +2353,7 @@ function syncUI() {
   document.querySelectorAll('#pHopTracks button').forEach(b => b.addEventListener('click', () => setHopTracks(+b.dataset.hoptracks)));
   document.querySelectorAll('#pLanes button').forEach(b => b.addEventListener('click', () => setLanes(+b.dataset.lanes)));
   document.querySelectorAll('#pHoop button').forEach(b => b.addEventListener('click', () => setHoop(+b.dataset.hoop)));
+  $('pCirReset').addEventListener('click', () => { const s = curShape(); s.cirx = 100; s.ciry = 100; resize(); saveSettings(); syncUI(); toast('Circle reset'); });
   $('pShapeReset').addEventListener('click', () => { SHAPES[COURT] = SHAPE_DEFAULT(); resize(); saveSettings(); syncUI(); toast('Shape reset for this layout'); });
   $('pTiltReset').addEventListener('click', () => { const s = curShape(); s.ty = 0; s.tp = 0; resize(); saveSettings(); syncUI(); toast('Tilt reset for this layout'); });
 
@@ -2348,12 +2384,15 @@ function syncUI() {
   $('pClearLines').addEventListener('click', () => { GS.drawnLines = []; repaint(); toast('Drawn lines cleared'); });
 
   $('pSpot').addEventListener('click', () => toggleSpots());
+  document.querySelectorAll('#pSpotType button').forEach(b => b.addEventListener('click', () => { SPOTTYPE = b.dataset.spottype; saveSettings(); syncUI(); if (SPOTTYPE === 'text') $('pSpotText').focus(); }));
+  $('pSpotText').addEventListener('input', e => { SPOTTEXT = e.target.value; saveSettings(); });
+  $('pSpotText').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); toggleSpots(true); } });
   $('pClearSpots').addEventListener('click', () => { SPOTS = []; saveSettings(); buildItems(); syncUI(); toast('Your placed pickups were cleared'); });
   $('pRevive').addEventListener('click', () => { reviveAll(); toast('Pickups reset'); });
 
   $('pExport').addEventListener('click', () => {
     const data = JSON.stringify({
-      kind: 'kart-floor-layout', court: COURT, lines: GS.drawnLines, spots: SPOTS, shapes: SHAPES, palette: GS.palette,
+      kind: 'kart-floor-layout', court: COURT, lines: GS.drawnLines, spots: SPOTS, spottype: SPOTTYPE, spottext: SPOTTEXT, shapes: SHAPES, palette: GS.palette,
       lineWidth: GS.lineWidth, lineGlow: GS.lineGlow, courtScale: GS.courtScale, surfaceMode: GS.surfaceMode
     });
     const done = () => toast('Layout copied. Paste it on the other projector PC.');
@@ -2382,6 +2421,7 @@ window.addEventListener('keydown', e => {
   if (tn === 'SELECT' && e.key !== 'Tab' && e.key !== 'Escape') return;
   if (tn === 'INPUT' && tg.type === 'range' && e.key.indexOf('Arrow') === 0) return;
   if (e.key === 'Tab') { e.preventDefault(); togglePanel(); return; }
+  if (tn === 'INPUT' && tg.type === 'text') { if (e.key === 'Escape') tg.blur(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undoLine(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
 
