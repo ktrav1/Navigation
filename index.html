@@ -160,8 +160,9 @@
     </div>
     <div id="rowCurve">
       <div class="small" style="margin-top:4px;color:#39ff14;font-weight:600">Running track curves only</div>
-      <label>Curve width (match the straights)<b id="vCrv"></b></label>
-      <input type="range" id="sCrv" min="50" max="250" step="1">
+      <label>Curve width (match lane thickness to straights)<b id="vCrv"></b></label>
+      <input type="range" id="sCrv" min="50" max="300" step="1">
+      <div class="row"><button id="pCrvReset" style="flex:1">Reset curve</button></div>
     </div>
     <label>Move left / right<b id="vShX"></b></label>
     <input type="range" id="sShX" min="-50" max="50" step="0.5">
@@ -389,7 +390,7 @@ const GL = (function () {
     bowlDotY: 0,
     cirX: 100,
     cirY: 100,
-    crv: 100,
+    crv: 155,
     drawTool: 'smart',
     drawColor: '#facc15',
     drawDashed: false,
@@ -508,19 +509,24 @@ const GL = (function () {
     const lanes = clamp(Math.round(state.lanes || 3), 1, 3);
     const { w, h, cx, cy } = getCourtRect(1.95, 1.0);
     const outerR = h * 0.5;
-    // multi-projector stretch lengthens only the straights, so the curves keep their true shape
-    const straightHalf = Math.max(20, (w * stretchX - h) * 0.5);
-    const crv = (state.crv !== undefined ? state.crv : 100) / 100;
-    const laneWidth = Math.min(outerR / lanes * 0.98, (outerR * 0.42 / lanes) * (state.shapeT / 100));
+    const crv = clamp((state.crv !== undefined ? state.crv : 155) / 100, 0.3, 3.0);
+    const totalW = w * stretchX;
+    // Keep outer curve cap inside totalW while matching multi-projector floor width
+    const outerRx = Math.min(outerR * crv, totalW * 0.44);
+    const straightHalf = Math.max(20, totalW * 0.5 - outerRx);
+    // Equal lane spacing on both the straights (ry) and around the curves (rx = r * crv)
+    const maxLaneSpan = outerR * 0.88;
+    const laneWidth = Math.min(maxLaneSpan / lanes, (outerR * 0.44 / lanes) * (state.shapeT / 100));
+
     ctx.save();
     for (let i = 0; i <= lanes; i++) {
-      const r = outerR - i * laneWidth;
+      const r = Math.max(6, outerR - i * laneWidth);
+      const rxe = Math.max(6, r * (outerRx / outerR));
       const isBorder = i === 0 || i === lanes;
       setCourtStroke(isBorder ? '#ffffff' : '#39ff14', isBorder ? 1.15 : 0.85);
       ctx.beginPath();
       ctx.moveTo(cx - straightHalf, cy - r);
       ctx.lineTo(cx + straightHalf, cy - r);
-      const rxe = Math.max(2, outerR - i * laneWidth * crv);
       ctx.ellipse(cx + straightHalf, cy, rxe, r, 0, -Math.PI * 0.5, Math.PI * 0.5);
       ctx.lineTo(cx - straightHalf, cy + r);
       ctx.ellipse(cx - straightHalf, cy, rxe, r, 0, Math.PI * 0.5, Math.PI * 1.5);
@@ -999,7 +1005,7 @@ const COURT_BOX = {
 const SHAPE_DEFAULT = () => ({
   w: 100, h: 100, t: 100, x: 0, y: 0, z: 100, n: 3, ty: 0, tp: 0, o: 0,
   len: 4, htracks: 1, hgap: 60, blanes: 2, bgap: 45,
-  bdz: 100, bdw: 100, bds: 100, bdsx: 100, bdsy: 100, bdx: 0, bdy: 0, cirx: 100, ciry: 100, crv: 100
+  bdz: 100, bdw: 100, bds: 100, bdsx: 100, bdsy: 100, bdx: 0, bdy: 0, cirx: 100, ciry: 100, crv: 155
 });
 let SHAPES = (saved.shapes && typeof saved.shapes === 'object') ? saved.shapes : {};
 function curShape() {
@@ -1026,7 +1032,7 @@ function applyShape() {
   GS.bowlDotY = clamp(s.bdy !== undefined ? s.bdy : 0, -50, 50);
   GS.cirX = clamp(s.cirx !== undefined ? s.cirx : 100, 40, 200);
   GS.cirY = clamp(s.ciry !== undefined ? s.ciry : 100, 40, 200);
-  GS.crv = clamp(s.crv !== undefined ? s.crv : 100, 50, 250);
+  GS.crv = clamp(s.crv !== undefined ? s.crv : 155, 50, 300);
 }
 
 const TILT = { yaw: 0, pitch: 0, px: 0, py: 0, f: 1 };
@@ -2354,6 +2360,7 @@ function syncUI() {
   document.querySelectorAll('#pLanes button').forEach(b => b.addEventListener('click', () => setLanes(+b.dataset.lanes)));
   document.querySelectorAll('#pHoop button').forEach(b => b.addEventListener('click', () => setHoop(+b.dataset.hoop)));
   $('pCirReset').addEventListener('click', () => { const s = curShape(); s.cirx = 100; s.ciry = 100; resize(); saveSettings(); syncUI(); toast('Circle reset'); });
+  $('pCrvReset').addEventListener('click', () => { const s = curShape(); s.crv = 155; resize(); saveSettings(); syncUI(); toast('Curve reset'); });
   $('pShapeReset').addEventListener('click', () => { SHAPES[COURT] = SHAPE_DEFAULT(); resize(); saveSettings(); syncUI(); toast('Shape reset for this layout'); });
   $('pTiltReset').addEventListener('click', () => { const s = curShape(); s.ty = 0; s.tp = 0; resize(); saveSettings(); syncUI(); toast('Tilt reset for this layout'); });
 
