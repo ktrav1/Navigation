@@ -1014,7 +1014,8 @@ const COURT_BOX = {
 const SHAPE_DEFAULT = () => ({
   w: 100, h: 100, t: 100, x: 0, y: 0, z: 100, n: 3, ty: 0, tp: 0, o: 0,
   len: 4, htracks: 1, hgap: 60, blanes: 2, bgap: 45,
-  bdz: 100, bdw: 100, bds: 100, bdsx: 100, bdsy: 100, bdx: 0, bdy: 0, cirx: 100, ciry: 100, crv: 155, klanes: 2, side: 100
+  bdz: 100, bdw: 100, bds: 100, bdsx: 100, bdsy: 100, bdx: 0, bdy: 0, cirx: 100, ciry: 100, crv: 155, klanes: 2, side: 100,
+  rot: ROT
 });
 let SHAPES = (saved.shapes && typeof saved.shapes === 'object') ? saved.shapes : {};
 function curShape() {
@@ -1025,6 +1026,7 @@ function curShape() {
 }
 function applyShape() {
   const s = curShape();
+  if (!q.has('rot')) ROT = ((Math.round(s.rot) % 4) + 4) % 4;
   GS.shapeW = s.w; GS.shapeH = s.h; GS.shapeT = s.t; GS.shapeX = s.x; GS.shapeY = s.y; GS.shapeZ = s.z; GS.shapeO = s.o;
   GS.lanes = clamp(Math.round(s.n), 1, 3);
   GS.hopLen = clamp(Math.round(s.len || 4), 4, 20);
@@ -2498,8 +2500,8 @@ window.addEventListener('keydown', e => {
   else if (e.shiftKey && e.key === 'ArrowRight') { CAMX += 0.02; havePrev = false; saveSettings(); toast('Camera X: ' + CAMX.toFixed(2)); }
   else if (e.shiftKey && e.key === 'ArrowUp') { CAMY -= 0.02; havePrev = false; saveSettings(); toast('Camera Y: ' + CAMY.toFixed(2)); }
   else if (e.shiftKey && e.key === 'ArrowDown') { CAMY += 0.02; havePrev = false; saveSettings(); toast('Camera Y: ' + CAMY.toFixed(2)); }
-  else if (e.key === 'ArrowLeft') { ROT = (ROT + 3) % 4; resize(); saveSettings(); toast('Picture rotation: ' + ROT * 90 + '°'); }
-  else if (e.key === 'ArrowRight') { ROT = (ROT + 1) % 4; resize(); saveSettings(); toast('Picture rotation: ' + ROT * 90 + '°'); }
+  else if (e.key === 'ArrowLeft') { ROT = (ROT + 3) % 4; curShape().rot = ROT; resize(); saveSettings(); toast('Picture rotation: ' + ROT * 90 + '°'); }
+  else if (e.key === 'ArrowRight') { ROT = (ROT + 1) % 4; curShape().rot = ROT; resize(); saveSettings(); toast('Picture rotation: ' + ROT * 90 + '°'); }
   else if (e.key === 'ArrowUp') { CAMROT = (CAMROT + 1) % 4; havePrev = false; saveSettings(); toast('Camera rotation: ' + CAMROT * 90 + '°'); }
   else if (e.key === 'ArrowDown') { CAMROT = (CAMROT + 3) % 4; havePrev = false; saveSettings(); toast('Camera rotation: ' + CAMROT * 90 + '°'); }
   else if (k === 't') stepCourt(e.shiftKey ? -1 : 1);
